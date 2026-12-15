@@ -22,7 +22,7 @@ impl Config{
             port: env::var("PORT")
                 .ok()
                 .and_then(|p| p.parse().ok())
-                .unwrap_or(3000),
+                .unwrap_or(8000),
 
             admin_name: env::var("ADMIN_NAME")
                 .unwrap_or_else(|_| "Admin".into()),

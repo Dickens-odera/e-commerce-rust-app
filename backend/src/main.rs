@@ -2,20 +2,23 @@
 
 mod config;
 mod error;
+mod state;
+mod handlers;
+mod routes;
 
 use sqlx::postgres::PgPoolOptions;
 use tracing_subscriber::EnvFilter;
 
 use crate::config::Config;
+use crate::state::AppState;
 
 #[tokio::main]
 async fn main(){
     dotenvy::dotenv().ok();
 
     tracing_subscriber::fmt()
-        .with_env_filter(EnvFilter::from_default_env()
-        //.unwrap_or_else(|_| EnvFilter::new("info".into())))
-        )
+        .with_env_filter(EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| EnvFilter::new("info")))
         .init();
 
     let config: Config = Config::from_env();
@@ -31,7 +34,24 @@ async fn main(){
         .await
         .expect("Failed to run migrations");
 
-
     tracing::info!("Database is ready");
+
+    //App State for the entire API
+    let state:AppState = AppState {
+        db,
+        jwt_secret: config.jwt_secret.clone()
+    };
+
+    //Router
+    let app = routes::router(state);
+
+    //the address to listen to
+    let address = format!("0.0.0.0:{}", config.port);
+
+    let lister = tokio::net::TcpListener::bind(&address).await.expect("Failed to bind address");
+
+    tracing::info!("Listening on {},", address);
+
+    axum::serve(lister, app).await.expect("could not serve app");
 
 }
