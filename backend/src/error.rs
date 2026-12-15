@@ -9,8 +9,7 @@ use axum::{
 use serde::Serialize;
 use serde_json::json;
 
-//#[derive(Serialize)]
-#[derive(Debug)]
+#[derive(Debug, Serialize)]
 pub enum AppError{
     BadRequest(String),
     Unauthorized,
