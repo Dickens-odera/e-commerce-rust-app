@@ -78,7 +78,7 @@ pub fn one_of(value: &str, allowed: &[&str], field: &str) -> AppResult<()>{
     }
 }
 
-pub fn is_required(value: & str, field: &str) -> AppResult<()>{
+pub fn require(value: & str, field: &str) -> AppResult<()>{
     if value.trim().is_empty(){
         Err(AppError::BadRequest(format!(
             "{field} is required",
@@ -94,8 +94,8 @@ mod test{
 
     #[test]
     fn blank_text_rejected(){
-        assert!(is_required(" ", "Name").is_err());
-        assert!(is_required("Dickens", "Name").is_ok());
+        assert!(require(" ", "Name").is_err());
+        assert!(require("Dickens", "Name").is_ok());
     }
 
     #[test]
