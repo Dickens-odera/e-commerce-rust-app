@@ -35,6 +35,9 @@ pub struct NewUser{
     pub phone: String,
     pub password: String, //temporary password -> to be changed by user once they login
 }
+pub struct DeleteUser{
+    pub id: String,
+}
 
 pub const USER_COLUMNS: &str = "id, name, email, role, phone, created_at";
 
@@ -87,3 +90,28 @@ pub async fn create(
     Ok((StatusCode::CREATED, Json(created)))
 }
 
+//DELETE /api/users/{id}
+pub async fn delete(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<i64>
+) -> AppResult<(StatusCode)>{
+    user.require_admin()?; //only admin can execute this
+
+    if id == user.user_id{
+        return Err(AppError::BadRequest("Cannot delete self".to_string()))
+    }
+
+    let result = sqlx::query("DELETE FROM users where id = $1")
+        .bind(id)
+        .execute(&state.db)
+        .await?;
+
+    if result.rows_affected() == 0 {
+        return Err(AppError::NotFound("User not found".into()));
+    }
+
+    Ok(StatusCode::NO_CONTENT)
+
+
+}
