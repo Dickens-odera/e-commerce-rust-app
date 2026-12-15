@@ -1,3 +1,6 @@
+
+--BEGIN;
+
 INSERT INTO vendors (name, email, phone, created_at) VALUES
 ('Mama Njeri Grocers',  'njeri@example.com',  '+254700000001', NOW() - INTERVAL '90 days'),
 ('Otieno Electronics',  'otieno@example.com', '+254700000002', NOW() - INTERVAL '75 days'),
@@ -47,3 +50,5 @@ SELECT i.id, c.id, NOW() - g * INTERVAL '9 hours'
 FROM generate_series(0, 39) AS g
 JOIN i ON i.n = (g * 7) % 15
 JOIN c ON c.n = (g * 3) % 8;
+
+--COMMIT;
