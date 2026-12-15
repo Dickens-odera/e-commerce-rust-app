@@ -43,15 +43,19 @@ async fn main(){
     };
 
     //Router
-    let app = routes::router(state);
+    let app: axum::Router = routes::router(state);
 
     //the address to listen to
-    let address = format!("0.0.0.0:{}", config.port);
+    let address: String = format!("0.0.0.0:{}", config.port);
 
-    let lister = tokio::net::TcpListener::bind(&address).await.expect("Failed to bind address");
+    let lister: tokio::net::TcpListener = tokio::net::TcpListener::bind(&address)
+        .await
+        .expect("Failed to bind address");
 
     tracing::info!("Listening on {},", address);
 
-    axum::serve(lister, app).await.expect("could not serve app");
+    axum::serve(lister, app)
+        .await
+        .expect("could not serve app");
 
 }

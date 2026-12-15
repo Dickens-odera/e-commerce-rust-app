@@ -6,11 +6,11 @@ use crate::state::AppState;
 
 pub fn router(state: AppState) -> Router {
     let api = Router::new()
-    .route("/health", get(health::health));
+        .route("/health", get(health::health));
 
     Router::new()
-    .nest("/api", api) //every route must sart with the /api prefix eg /api/health
-    .layer(CorsLayer::permissive())
-    .layer(TraceLayer::new_for_http())
-    .with_state(state)
+        .nest("/api", api) //every route must start with the /api prefix e.g /api/health
+        .layer(CorsLayer::permissive())
+        .layer(TraceLayer::new_for_http())
+        .with_state(state)
 }
