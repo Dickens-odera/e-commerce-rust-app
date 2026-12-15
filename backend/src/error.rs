@@ -36,7 +36,7 @@ impl IntoResponse for AppError{
                 (StatusCode::INTERNAL_SERVER_ERROR, "Something went wrong".to_string())
             },
 
-            AppError::Forbidden => (StatusCode::FORBIDDEN, "Forbidden".to_string()),
+            AppError::Forbidden => (StatusCode::FORBIDDEN, "You are not allowed".to_string()),
             
             AppError::Unauthorized => (StatusCode::UNAUTHORIZED, "Please sign in".to_string()),
         };
@@ -76,5 +76,33 @@ pub fn one_of(value: &str, allowed: &[&str], field: &str) -> AppResult<()>{
             "{field} must be one of {}",
             allowed.join(", ")
         )))
+    }
+}
+
+pub fn is_required(value: & str, field: &str) -> AppResult<()>{
+    if value.trim().is_empty(){
+        Err(AppError::BadRequest(format!(
+            "{field} is required",
+        )))
+    }else{
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod test{
+    use super::*; //use everything above
+
+    #[test]
+    fn blank_text_rejected(){
+        assert!(is_required(" ", "Name").is_err());
+        assert!(is_required("Dickens", "Name").is_ok());
+    }
+
+    #[test]
+    //only listed values should pass
+    fn only_listed_values_pass(){
+        assert!(one_of("John", &["John", "Edwin"], "Name").is_ok());
+        assert!(one_of("Dickens", &["John", "Edwin"], "Name").is_err());
     }
 }
