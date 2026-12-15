@@ -1,12 +1,12 @@
 //axum e-commerce api server
 
 mod config;
+mod error;
 
 use sqlx::postgres::PgPoolOptions;
 use tracing_subscriber::EnvFilter;
 
 use crate::config::Config;
-
 
 #[tokio::main]
 async fn main(){
