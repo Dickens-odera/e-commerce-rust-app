@@ -1,6 +1,6 @@
 
 // GET /api/users
-//DELETE /api/delete/{user_id} only admin should be able to remove users
+//DELETE /api/users/{user_id} only admin should be able to remove users
 //user can sign up
 use axum::{
     extract::{Path, State},
@@ -95,7 +95,7 @@ pub async fn delete(
     State(state): State<AppState>,
     user: AuthUser,
     Path(id): Path<i64>
-) -> AppResult<(StatusCode)>{
+) -> AppResult<StatusCode>{
     user.require_admin()?; //only admin can execute this
 
     if id == user.user_id{
