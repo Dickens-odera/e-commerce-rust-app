@@ -109,10 +109,25 @@ pub async fn delete(
         .await?;
 
     if result.rows_affected() == 0 {
-        return Err(AppError::NotFound("User not found".into()));
+        return Err(AppError::NotFound("User".into()));
     }
 
     Ok(StatusCode::NO_CONTENT)
+}
 
+//GET USER BY ID
+pub async fn user_detail(
+    State(state): State<AppState>,
+    _user: AuthUser,
+    Path(id): Path<i64>
+) -> AppResult<Json<User>>{
+    _user.require_self_or_admin(_user.user_id)?;
+    let user = sqlx::query_as::<_, User>(AssertSqlSafe(format!(
+        "SELECT {USER_COLUMNS} from users WHERE id = $1"
+    ))).bind(id)
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or_else(|| AppError::NotFound("User"))?;
 
+    Ok(Json(user))
 }

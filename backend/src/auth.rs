@@ -42,7 +42,7 @@ pub fn verify_password(password: &str, stored_hash: &str) -> bool {
 #[derive(Debug, Serialize, Deserialize)]
 struct Claims {
     sub: i64,
-    role: String, //admin or member
+    role: String, //admin, customer or vendor
     exp: usize, //expiry
 }
 

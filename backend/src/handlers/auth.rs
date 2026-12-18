@@ -74,7 +74,7 @@ pub async fn login(
         _ => return Err(AppError::BadRequest("Incorrect email or passord".into()))
     };
 
-    //create for this user a token
+    //create an authentication token for this user
     let token = create_token(found.id, &found.role, &state.jwt_secret)?;
 
     //load their public details

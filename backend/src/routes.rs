@@ -20,7 +20,7 @@ pub fn router(state: AppState) -> Router {
         .route("/users", get(users::list).post(users::create))
 
         //remove A User with their ID
-        .route("/users/{id}", delete(users::delete));
+        .route("/users/{id}", get(users::user_detail).delete(users::delete));
 
     Router::new()
         .nest(&format!("/api/{API_VERSION}"), api) //every route must start with the /api prefix e.g /api/health
