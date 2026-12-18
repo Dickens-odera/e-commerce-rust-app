@@ -51,13 +51,13 @@ async fn main(){
     //the address to listen to
     let address: String = format!("0.0.0.0:{}", config.port);
 
-    let lister: tokio::net::TcpListener = tokio::net::TcpListener::bind(&address)
+    let listener: tokio::net::TcpListener = tokio::net::TcpListener::bind(&address)
         .await
         .expect("Failed to bind address");
 
     tracing::info!("Listening on {},", address);
 
-    axum::serve(lister, app)
+    axum::serve(listener, app)
         .await
         .expect("could not serve app");
 
