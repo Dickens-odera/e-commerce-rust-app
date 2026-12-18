@@ -1,9 +1,10 @@
-use axum::{routing::{get, post, delete}, Router};
+use axum::{routing::{get, post}, Router};
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
 
 use crate::handlers::auth;
 use crate::handlers::health;
 use crate::handlers::users;
+use crate::handlers::items;
 use crate::state::AppState;
 
 pub const API_VERSION: &str = "v1";
@@ -20,7 +21,12 @@ pub fn router(state: AppState) -> Router {
         .route("/users", get(users::list).post(users::create))
 
         //remove A User with their ID
-        .route("/users/{id}", get(users::user_detail).delete(users::delete));
+        .route("/users/{id}", get(users::user_detail).delete(users::delete)) 
+        
+        //Items
+        .route("/items", get(items::list_items))
+        .route("/items/{id}", get(items::get_item_by_id))
+        ;
 
     Router::new()
         .nest(&format!("/api/{API_VERSION}"), api) //every route must start with the /api prefix e.g /api/health
