@@ -111,17 +111,17 @@ impl FromRequestParts<AppState> for AuthUser{
             user_id: data.claims.sub,
             role: data.claims.role,
          })
-
     }
 }
 
-pub async fn create_first_admin(db: &PgPool, config: &Config) -> AppResult<()>{
-    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users")
+pub async fn create_app_admin(db: &PgPool, config: &Config) -> AppResult<()>{
+    let exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM users WHERE email = $1)")
+        .bind(config.admin_email.trim().to_ascii_lowercase())
         .fetch_one(db)
         .await?;
 
-    if count > 0 {
-        return Ok(()); //if user exists
+    if exists {
+        return Ok(()); // admin (or a user with this email) already exists
     }
 
     let hash = hash_password(&config.admin_password)?;

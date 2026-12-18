@@ -20,7 +20,7 @@ use crate::state::AppState;
 
 #[derive(Serialize, sqlx::FromRow)]
 pub struct User {
-    pub id: i32,
+    pub id: i64,
     pub name: String,
     pub email: String,
     pub phone: String,
@@ -28,6 +28,7 @@ pub struct User {
     pub created_at: DateTime<Utc>,
 }
 
+#[derive(Deserialize)]
 pub struct NewUser{
     pub name: String, 
     pub email: String,
@@ -47,7 +48,7 @@ pub async fn list(
     _user: AuthUser
 ) -> AppResult<Json<Vec<User>>>{
     let users = sqlx::query_as::<_, User>(AssertSqlSafe(format!(   
-        "SELECT {} FROM users ORDER BY name",
+        "SELECT {} FROM users ORDER BY created_at DESC",
         USER_COLUMNS
     )))
         .fetch_all(&state.db)

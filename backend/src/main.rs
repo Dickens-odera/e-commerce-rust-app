@@ -35,6 +35,8 @@ async fn main(){
         .await
         .expect("Failed to run migrations");
 
+    auth::create_app_admin(&db, &config).await.expect("Failed to create first admin");
+
     tracing::info!("Database is ready");
 
     //App State for the entire API
