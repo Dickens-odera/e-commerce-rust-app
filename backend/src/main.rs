@@ -13,6 +13,8 @@ use tracing_subscriber::EnvFilter;
 use crate::config::Config;
 use crate::state::AppState;
 
+use deadpool_redis::{Config as RedisConfig, Runtime};
+
 #[tokio::main]
 async fn main(){
     dotenvy::dotenv().ok();
@@ -30,6 +32,11 @@ async fn main(){
         .await
         .expect("Failed to connect to database");
 
+    let redis_config = RedisConfig::from_url("http://127.0.0.1:6379");
+    let redis = redis_config
+        .create_pool(Some(Runtime::Tokio1))
+        .expect("Failed to create redis pool instance");
+
     sqlx::migrate!("./migrations")
         .run(&db)
         .await
@@ -42,7 +49,8 @@ async fn main(){
     //App State for the entire API
     let state:AppState = AppState {
         db,
-        jwt_secret: config.jwt_secret.clone()
+        jwt_secret: config.jwt_secret.clone(),
+        redis
     };
 
     //Router
