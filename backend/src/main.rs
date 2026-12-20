@@ -67,7 +67,7 @@ async fn main(){
     tracing::info!("Listening on {},", address);
 
     axum::serve(listener, app)
-    .with_graceful_shutdown(shutdown_signal())
+        .with_graceful_shutdown(shutdown_signal())
         .await
         .expect("could not serve app");
 
