@@ -9,6 +9,7 @@ use rust_decimal::Decimal;
 use crate::auth::AuthUser;
 use crate::error::{AppError, AppResult, require};
 use deadpool_redis::redis::AsyncCommands;
+use deadpool_redis::{Pool as RedisPool};
 
 use crate::state::AppState;
 use chrono::{DateTime, Utc};
@@ -79,6 +80,9 @@ pub async fn create_item(
         }
     }
 
+    //delete the cached products list key "items::all" so that we don't get stale data on next call
+    invalidate_cache(&state.redis, None).await;
+
     Ok((StatusCode::CREATED, Json(item)))
 }
 
@@ -146,4 +150,17 @@ pub async fn get_item_by_id(
     }
 
     Ok(Json(item))
+}
+
+pub async fn invalidate_cache(redis: &RedisPool, item_id: Option<i64>){
+    let Ok(mut conn) =  redis.get().await else {
+        return;
+    };
+
+    if let Some(id) = item_id {
+        let item_key = format!("item:{id}");
+        let _: Result<(), _> = conn.del(&["items::all", item_key.as_str()]).await;
+    }else {
+        let _: Result<(),_> = conn.del("items::all").await;
+    }
 }
