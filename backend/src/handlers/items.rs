@@ -86,12 +86,29 @@ pub async fn list_items(
     State(state): State<AppState>,
     user: AuthUser,
 )-> AppResult<Json<Vec<Item>>>{
+    let cache_key: String = format!("items:all");
+
+    //cache-aside approach
+    if let Ok(mut conn) = state.redis.get().await{
+        if let Ok(Some(cached_json)) = conn.get::<_, Option<String>>(&cache_key).await{
+            if let Ok(items) = serde_json::from_str::<Vec<Item>>(&cached_json){
+                return Ok(Json(items))
+            }
+        }
+    }
+
     let items = sqlx::query_as::<_, Item>(AssertSqlSafe(format!(
         "SELECT {} FROM items ORDER BY created_at DESC",
         ITEM_COLUMNS
     )))
         .fetch_all(&state.db)
         .await?;
+
+    if let Ok(mut conn) = state.redis.get().await{
+        if let Ok(json_str) = serde_json::to_string(&items){
+            let _: Result<(), _> = conn.set_ex(cache_key, json_str, CACHE_TTL_SEC).await;
+        }
+    }
 
     Ok(Json(items))
 }
@@ -102,7 +119,7 @@ pub async fn get_item_by_id(
     Path(id): Path<i64>
 ) -> AppResult<Json<Item>>{
     user.require_self_or_admin(user.user_id)?;
-    let cache_key = format!("item:{}", id);
+    let cache_key: String = format!("item:{}", id);
     
     //cache-aside approach, get the redis cache first if miss, get from postgres db
     if let Ok(mut conn) = state.redis.get().await {
