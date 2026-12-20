@@ -1,5 +1,3 @@
-//axum e-commerce api server
-
 mod config;
 mod error;
 mod state;

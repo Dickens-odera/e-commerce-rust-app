@@ -152,6 +152,26 @@ pub async fn get_item_by_id(
     Ok(Json(item))
 }
 
+pub async fn delete_item(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<i64>
+) -> AppResult<StatusCode> {
+    //TODO check that an item(product) cannot be deleted if it has a pending order
+    user.require_self_or_admin(user.user_id)?;
+
+    let result = sqlx::query("DELETE FROM items WHERE id = $1")
+        .bind(id)
+        .execute(&state.db)
+        .await?;
+
+    if result.rows_affected() == 0 {
+        return Err(AppError::NotFound("Product"));
+    }
+
+    Ok(StatusCode::NO_CONTENT)
+}
+
 pub async fn invalidate_cache(redis: &RedisPool, item_id: Option<i64>){
     let Ok(mut conn) =  redis.get().await else {
         return;
