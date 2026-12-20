@@ -28,7 +28,7 @@ pub const ITEM_COLUMNS: &str = "id, vendor_id, title, description, price, availa
 
 pub async fn list_items(
     State(state): State<AppState>,
-    _user: AuthUser,
+    user: AuthUser,
 )-> AppResult<Json<Vec<Item>>>{
     let items = sqlx::query_as::<_, Item>(AssertSqlSafe(format!(
         "SELECT {} FROM items ORDER BY created_at DESC",
@@ -42,10 +42,10 @@ pub async fn list_items(
 
 pub async fn get_item_by_id(
     State(state): State<AppState>,
-    _user: AuthUser,
+    user: AuthUser,
     Path(id): Path<i64>
 ) -> AppResult<Json<Item>>{
-    _user.require_self_or_admin(_user.user_id)?;
+    user.require_self_or_admin(user.user_id)?;
     let item = sqlx::query_as::<_, Item>(AssertSqlSafe(format!(
         "SELECT {ITEM_COLUMNS} FROM items WHERE id = $1"
     )))
