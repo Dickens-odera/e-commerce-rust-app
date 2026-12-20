@@ -13,7 +13,7 @@ use deadpool_redis::redis::AsyncCommands;
 use crate::state::AppState;
 use chrono::{DateTime, Utc};
 
-#[derive(Debug, Serialize, sqlx::FromRow)]
+#[derive(Debug, Serialize, Deserialize, sqlx::FromRow)]
 pub struct Item{
     pub id: i64,
     pub vendor_id: Option<i64>,
@@ -21,6 +21,7 @@ pub struct Item{
     pub description: String,
     pub price: f64, //Option<Decimal>,
     pub availability: String,
+    pub quantity: Option<i64>,
     pub created_at: DateTime<Utc>,
     pub updated_at: Option<DateTime<Utc>>
 }
@@ -30,11 +31,11 @@ pub struct ItemRequestInput{
     pub title: String,
     pub description: String,
     pub price: f64, //make it String and convert later
-
+    pub quantity: i64,
     //pub qty: u64, //how many are in stock
 }
 
-pub const ITEM_COLUMNS: &str = "id, vendor_id, title, description, price, availability, created_at, updated_at"; //vendor_id, price, updated_at
+pub const ITEM_COLUMNS: &str = "id, vendor_id, title, description, price, availability, created_at, updated_at, quantity"; //vendor_id, price, updated_at
 pub const IN_STOCK: &str = "In Stock";
 pub const OUT_OF_STOCK: &str = "Out of Stock";
 pub const CACHE_TTL_SEC: u64 = 300; //5 Minutes
@@ -56,8 +57,8 @@ pub async fn create_item(
 
     let item: Item = sqlx::query_as::<_, Item>(AssertSqlSafe(
         format!(
-            "INSERT INTO items(vendor_id, title, description, price, availability) \
-            VALUES($1, $2, $3, $4, $5)
+            "INSERT INTO items(vendor_id, title, description, price, availability, quantity) \
+            VALUES($1, $2, $3, $4, $5, $6)
             RETURNING {ITEM_COLUMNS}"
         )
     ))
@@ -66,6 +67,7 @@ pub async fn create_item(
         .bind(&payload.description)
         .bind(&payload.price)
         .bind(IN_STOCK)
+        .bind(&payload.quantity)
         .fetch_one(&state.db)
         .await?;
 
@@ -100,6 +102,17 @@ pub async fn get_item_by_id(
     Path(id): Path<i64>
 ) -> AppResult<Json<Item>>{
     user.require_self_or_admin(user.user_id)?;
+    let cache_key = format!("item:{}", id);
+    
+    //cache-aside approach, get the redis cache first if miss, get from postgres db
+    if let Ok(mut conn) = state.redis.get().await {
+        if let Ok(Some(cached_json)) = conn.get::<_, Option<String>>(&cache_key).await {
+            if let Ok(item) = serde_json::from_str::<Item>(&cached_json){
+                return Ok(Json(item))
+            }
+        }
+    }
+
     let item = sqlx::query_as::<_, Item>(AssertSqlSafe(format!(
         "SELECT {ITEM_COLUMNS} FROM items WHERE id = $1"
     )))
@@ -107,6 +120,13 @@ pub async fn get_item_by_id(
         .fetch_optional(&state.db)
         .await?
         .ok_or_else(|| AppError::NotFound("Item".into()))?;
+
+    //cache for future requests
+    if let Ok(mut conn) = state.redis.get().await {
+        if let Ok(json_str) = serde_json::to_string(&item){
+            let _: Result<(),_> = conn.set_ex(&cache_key, json_str, CACHE_TTL_SEC).await;
+        }
+    }
 
     Ok(Json(item))
 }
