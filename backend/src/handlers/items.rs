@@ -169,6 +169,8 @@ pub async fn delete_item(
         return Err(AppError::NotFound("Product"));
     }
 
+    invalidate_cache(&state.redis, None).await;
+
     Ok(StatusCode::NO_CONTENT)
 }
 
