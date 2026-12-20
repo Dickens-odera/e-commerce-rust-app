@@ -78,7 +78,7 @@ pub fn one_of(value: &str, allowed: &[&str], field: &str) -> AppResult<()>{
     }
 }
 
-pub fn require(value: & str, field: &str) -> AppResult<()>{
+pub fn require(value: &str, field: &str) -> AppResult<()>{
     if value.trim().is_empty(){
         Err(AppError::BadRequest(format!(
             "{field} is required",

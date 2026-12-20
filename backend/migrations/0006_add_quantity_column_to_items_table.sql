@@ -1,0 +1,2 @@
+ALTER TABLE items 
+ADD COLUMN quantity BIGINT NOT NULL DEFAULT 0 CHECK (quantity >= 0);

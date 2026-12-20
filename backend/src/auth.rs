@@ -85,6 +85,14 @@ impl AuthUser{
             Err(AppError::Forbidden)
         }
     }
+
+    pub fn require_admin_or_vendor(&self) -> AppResult<()>{
+        if self.role == "admin" || self.role == "vendor" {
+            Ok(())
+        }else{
+            return Err(AppError::Forbidden)
+        }
+    }
 }
 
 impl FromRequestParts<AppState> for AuthUser{

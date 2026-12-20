@@ -7,7 +7,8 @@ use axum::{
 use serde::{Serialize, Deserialize};
 use rust_decimal::Decimal;
 use crate::auth::AuthUser;
-use crate::error::{AppError, AppResult};
+use crate::error::{AppError, AppResult, require};
+use deadpool_redis::redis::AsyncCommands;
 
 use crate::state::AppState;
 use chrono::{DateTime, Utc};
@@ -24,7 +25,60 @@ pub struct Item{
     pub updated_at: Option<DateTime<Utc>>
 }
 
+#[derive(Debug, Deserialize, sqlx::FromRow)]
+pub struct ItemRequestInput{
+    pub title: String,
+    pub description: String,
+    pub price: f64, //make it String and convert later
+
+    //pub qty: u64, //how many are in stock
+}
+
 pub const ITEM_COLUMNS: &str = "id, vendor_id, title, description, price, availability, created_at, updated_at"; //vendor_id, price, updated_at
+pub const IN_STOCK: &str = "In Stock";
+pub const OUT_OF_STOCK: &str = "Out of Stock";
+pub const CACHE_TTL_SEC: u64 = 300; //5 Minutes
+
+pub async fn create_item(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Json(payload): Json<ItemRequestInput>
+) -> AppResult<(StatusCode, Json<Item>)>{
+    user.require_admin_or_vendor()?;
+
+    require(&payload.title, "Title")?;
+    require(&payload.description, "Description")?;
+    require(&payload.price.to_string(), "Price")?;
+
+    //what we are inserting [vendor_id, title, description, price, availability->[In Stock, Out of Stock]]
+    //return a union linking item to vendor or the admin user the item(product) belongs to
+    //create a redis cache for the new item created with TTL
+
+    let item: Item = sqlx::query_as::<_, Item>(AssertSqlSafe(
+        format!(
+            "INSERT INTO items(vendor_id, title, description, price, availability) \
+            VALUES($1, $2, $3, $4, $5)
+            RETURNING {ITEM_COLUMNS}"
+        )
+    ))
+        .bind(&user.user_id)
+        .bind(&payload.title)
+        .bind(&payload.description)
+        .bind(&payload.price)
+        .bind(IN_STOCK)
+        .fetch_one(&state.db)
+        .await?;
+
+    //cache this item to redis for 5 minutes
+    let cache_key = format!("item:{}", item.id);
+    if let Ok(mut conn) = state.redis.get().await{
+        if let Ok(serialized_item) = serde_json::to_string(&item) {
+            let _: Result<(), _> = conn.set_ex(&cache_key, serialized_item, CACHE_TTL_SEC).await;
+        }
+    }
+
+    Ok((StatusCode::CREATED, Json(item)))
+}
 
 pub async fn list_items(
     State(state): State<AppState>,

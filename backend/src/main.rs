@@ -32,7 +32,7 @@ async fn main(){
         .await
         .expect("Failed to connect to database");
 
-    let redis_config = RedisConfig::from_url("http://127.0.0.1:6379");
+    let redis_config = RedisConfig::from_url("redis://127.0.0.1:6379");
     let redis = redis_config
         .create_pool(Some(Runtime::Tokio1))
         .expect("Failed to create redis pool instance");
