@@ -14,6 +14,7 @@ use crate::config::Config;
 use crate::state::AppState;
 
 use deadpool_redis::{Config as RedisConfig, Runtime};
+use tokio::signal;
 
 #[tokio::main]
 async fn main(){
@@ -66,7 +67,35 @@ async fn main(){
     tracing::info!("Listening on {},", address);
 
     axum::serve(listener, app)
+    .with_graceful_shutdown(shutdown_signal())
         .await
         .expect("could not serve app");
 
+}
+
+async fn shutdown_signal(){
+    let ctrl_c = async{
+        signal::ctrl_c()
+        .await
+        .expect("Failed to install Crtl+C handler");
+    };
+
+    #[cfg(unix)]
+    let terminate = async{
+        signal::unix::signal(signal::unix::SignalKind::terminate())
+        .expect("Failed to instal signal handler")
+        .recv()
+        .await;
+    };
+
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+    tokio::select! {
+        _ = ctrl_c => {
+            tracing::info!("Received Crtl+C, starting graceful shutdown...");
+        },
+        _ = terminate => {
+            tracing::info!("Received SIGTERM, starting graceful shutdown...");
+        },
+    }
 }
