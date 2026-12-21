@@ -2,7 +2,7 @@ CREATE TABLE orders(
     id BIGSERIAL NOT NULL PRIMARY KEY,
     customer_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     item_id BIGINT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
-    status TEXT NOT NULL DEFAULT "Created" CHECK(status IN("Created", "Accepted", "Cancelled", "Completed", "Disputed")),
+    status TEXT NOT NULL DEFAULT 'Created' CHECK(status IN('Created', 'Accepted', 'Cancelled', 'Completed', 'Disputed')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ
 );
