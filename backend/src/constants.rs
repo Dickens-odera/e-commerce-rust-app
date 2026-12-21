@@ -18,6 +18,8 @@ pub const ORDER_DETAILS_COLUMNS: &str = "\
     u.name AS customer_name, \
     u.email AS customer_email, \
     u.phone AS customer_phone, \
+    u.created_at AS customer_created_at, \
+    u.updated_at AS customer_updated_at, \
     i.id AS item_id, \
     i.title AS item_title, \
     i.description AS item_description, \
@@ -28,8 +30,9 @@ pub const ORDER_DETAILS_COLUMNS: &str = "\
     v.id AS vendor_id, \
     v.name AS vendor_name, \
     v.email AS vendor_email, \
+    v.created_at AS vendor_created_at, \
+    v.updated_at AS vendor_updated_at, \
     v.phone AS vendor_phone";
-
 
 // Static query allocated once on first use
 pub static GET_ORDER_BY_ID_QUERY: LazyLock<String> = LazyLock::new(|| {
@@ -51,5 +54,19 @@ pub static LIST_ORDERS_QUERY: LazyLock<String> = LazyLock::new(|| {
          JOIN items i ON o.item_id = i.id \
          LEFT JOIN users v ON i.vendor_id = v.id \
          ORDER BY o.created_at DESC"
+    )
+});
+
+pub static PRODUCT_UPDATE_QUERY: LazyLock<String> = LazyLock::new(|| {
+    format!(
+        "UPDATE items 
+            SET title = COALESCE(NULLIF(TRIM($1), ''), title),
+                description = COALESCE(NULLIF(TRIM($2), ''), description),
+                quantity = COALESCE($3, quantity),
+                price = COALESCE($4, price),
+                availability = COALESCE(NULLIF(TRIM($5), ''), availability),
+                updated_at = NOW() 
+            WHERE id = $6 AND (vendor_id = $7 OR $8 = 'admin')
+            RETURNING {ITEM_COLUMNS}"
     )
 });

@@ -137,17 +137,23 @@ pub struct UserSummary {
     pub name: String,
     pub email: String,
     pub phone: String,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: Option<DateTime<Utc>>
 }
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct ItemSummary {
     pub id: i64,
-    pub name: String,
+    pub title: String,
+    pub description: String,
+    pub availability: String,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: Option<DateTime<Utc>>,
     pub price: i64, // Update if your `items.price` column is f64 or Decimal
     pub vendor: Option<UserSummary>,
 }
 
-// 4. Map flat joined row into nested structs
+// Map flat joined row into nested structs
 impl<'r> FromRow<'r, PgRow> for OrderDetails {
     fn from_row(row: &'r PgRow) -> Result<Self, sqlx::Error> {
         let vendor = match row.try_get::<Option<i64>, _>("vendor_id")? {
@@ -156,6 +162,8 @@ impl<'r> FromRow<'r, PgRow> for OrderDetails {
                 name: row.try_get("vendor_name")?,
                 email: row.try_get("vendor_email")?,
                 phone: row.try_get("vendor_phone")?,
+                created_at: row.try_get("vendor_created_at")?,
+                updated_at: row.try_get("vendor_updated_at")?,
             }),
             None => None,
         };
@@ -170,11 +178,17 @@ impl<'r> FromRow<'r, PgRow> for OrderDetails {
                 name: row.try_get("customer_name")?,
                 email: row.try_get("customer_email")?,
                 phone: row.try_get("customer_phone")?,
+                created_at: row.try_get("customer_created_at")?,
+                updated_at: row.try_get("customer_updated_at")?
             },
             item: ItemSummary {
                 id: row.try_get("item_id")?,
-                name: row.try_get("item_name")?,
+                title: row.try_get("item_title")?,
+                description: row.try_get("item_description")?,
                 price: row.try_get("item_price")?,
+                availability: row.try_get("item_availability")?,
+                created_at: row.try_get("item_created_at")?,
+                updated_at: row.try_get("item_updated_at")?,
                 vendor,
             },
         })

@@ -1,4 +1,3 @@
-use std::sync::LazyLock;
 use sqlx::AssertSqlSafe;
 use axum::{
     extract::{Path, State},
@@ -12,7 +11,7 @@ use deadpool_redis::{Pool as RedisPool};
 
 use crate::state::AppState;
 use crate::models::{Item, ItemRequestInput, ItemUpdateRequest};
-use crate::constants::{ITEM_COLUMNS, IN_STOCK, CACHE_TTL_SEC};
+use crate::constants::{ITEM_COLUMNS, IN_STOCK, CACHE_TTL_SEC, PRODUCT_UPDATE_QUERY};
 
 pub async fn create_item(
     State(state): State<AppState>,
@@ -61,7 +60,7 @@ pub async fn create_item(
 
 pub async fn list_items(
     State(state): State<AppState>,
-    user: AuthUser,
+    _user: AuthUser,
 )-> AppResult<Json<Vec<Item>>>{
     let cache_key: String = format!("items:all");
 
@@ -159,21 +158,7 @@ pub async fn update_item(
     }
 
     // Initialized once on first call; reused as &'static str with zero per-request allocations
-    static UPDATE_QUERY: LazyLock<String> = LazyLock::new(|| {
-        format!(
-            "UPDATE items 
-                SET title = COALESCE(NULLIF(TRIM($1), ''), title),
-                    description = COALESCE(NULLIF(TRIM($2), ''), description),
-                    quantity = COALESCE($3, quantity),
-                    price = COALESCE($4, price),
-                    availability = COALESCE(NULLIF(TRIM($5), ''), availability),
-                    updated_at = NOW() 
-                WHERE id = $6 AND (vendor_id = $7 OR $8 = 'admin')
-                RETURNING {ITEM_COLUMNS}"
-        )
-    });
-    
-    let product = sqlx::query_as::<_, Item>(UPDATE_QUERY.as_str())
+    let product = sqlx::query_as::<_, Item>(AssertSqlSafe(PRODUCT_UPDATE_QUERY.as_str()))
         .bind(&payload.title)
         .bind(&payload.description)
         .bind(&payload.quantity)

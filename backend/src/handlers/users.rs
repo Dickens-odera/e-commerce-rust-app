@@ -88,16 +88,17 @@ pub async fn delete(
 //GET USER BY ID
 pub async fn user_detail(
     State(state): State<AppState>,
-    _user: AuthUser,
+    authenticated_user: AuthUser,
     Path(id): Path<i64>
 ) -> AppResult<Json<User>>{
-    _user.require_self_or_admin(_user.user_id)?;
-    let user = sqlx::query_as::<_, User>(AssertSqlSafe(format!(
+    authenticated_user.require_self_or_admin(authenticated_user.user_id)?;
+    let user_detail = sqlx::query_as::<_, User>(AssertSqlSafe(format!(
         "SELECT {USER_COLUMNS} from users WHERE id = $1"
-    ))).bind(id)
-    .fetch_optional(&state.db)
-    .await?
-    .ok_or_else(|| AppError::NotFound("User"))?;
+    )))
+        .bind(id)
+        .fetch_optional(&state.db)
+        .await?
+        .ok_or_else(|| AppError::NotFound("User"))?;
 
-    Ok(Json(user))
+    Ok(Json(user_detail))
 }
