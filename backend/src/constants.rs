@@ -42,3 +42,14 @@ pub static GET_ORDER_BY_ID_QUERY: LazyLock<String> = LazyLock::new(|| {
          WHERE o.id = $1"
     )
 });
+
+pub static LIST_ORDERS_QUERY: LazyLock<String> = LazyLock::new(|| {
+    format!(
+        "SELECT {ORDER_DETAILS_COLUMNS} \
+         FROM orders o \
+         JOIN users u ON o.customer_id = u.id \
+         JOIN items i ON o.item_id = i.id \
+         LEFT JOIN users v ON i.vendor_id = v.id \
+         ORDER BY o.created_at DESC"
+    )
+});

@@ -10,28 +10,25 @@ use crate::error::{AppError, AppResult, require};
 use crate::auth::{AuthUser};
 use crate::state::AppState;
 use crate::models::{Order, OrderRequest, OrderDetails};
-use crate::constants::{PRODUCT_ORDER_COLUMNS, CACHE_TTL_SEC, GET_ORDER_BY_ID_QUERY};
+use crate::constants::{CACHE_TTL_SEC, GET_ORDER_BY_ID_QUERY, LIST_ORDERS_QUERY};
 
 pub async fn list_orders(
     State(state): State<AppState>,
     _user: AuthUser
-) -> AppResult<Json<Vec<Order>>>{
+) -> AppResult<Json<Vec<OrderDetails>>>{
     let cache_key: String = format!("orders::all");
 
     //cache-aside approach
     if let Ok(mut conn) = state.redis.get().await{
         if let Ok(Some(cached_json)) = conn.get::<_, Option<String>>(&cache_key).await{
-            if let Ok(orders) = serde_json::from_str::<Vec<Order>>(&cached_json){
+            if let Ok(orders) = serde_json::from_str::<Vec<OrderDetails>>(&cached_json){
                 return Ok(Json(orders))
             }
         }
     }
 
     //get from db if no cache exists
-    let orders = sqlx::query_as::<_, Order>(AssertSqlSafe(format!(
-        "SELECT {} FROM orders ORDER BY created DESC",
-        PRODUCT_ORDER_COLUMNS
-    )))
+    let orders = sqlx::query_as::<_, OrderDetails>(AssertSqlSafe(LIST_ORDERS_QUERY.as_str()))
         .fetch_all(&state.db)
         .await?;
 
