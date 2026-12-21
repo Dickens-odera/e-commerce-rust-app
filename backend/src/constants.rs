@@ -1,3 +1,5 @@
+use std::sync::LazyLock;
+
 pub const USER_COLUMNS: &str = "id, name, email, role, phone, created_at";
 pub const ITEM_COLUMNS: &str = "id, vendor_id, title, description, price, availability, created_at, updated_at, quantity";
 pub const PRODUCT_ORDER_COLUMNS: &str = "id, item_id, customer_id, status, created_at, updated_at";
@@ -5,3 +7,38 @@ pub const IN_STOCK: &str = "In Stock";
 pub const OUT_OF_STOCK: &str = "Out of Stock";
 pub const CACHE_TTL_SEC: u64 = 300; //5 Minutes
 pub const TOKEN_LIFETIME_HOURS: i64 = 24; // 1 day
+
+// Reusable column list for joined order queries
+pub const ORDER_DETAILS_COLUMNS: &str = "\
+    o.id, \
+    o.status, \
+    o.created_at, \
+    o.updated_at, \
+    u.id AS customer_id, \
+    u.name AS customer_name, \
+    u.email AS customer_email, \
+    u.phone AS customer_phone, \
+    i.id AS item_id, \
+    i.title AS item_title, \
+    i.description AS item_description, \
+    i.availability AS item_availability \
+    i.price AS item_price, \
+    i.created_at AS item_created_at, \
+    i.updated_at AS item_updated_at, \
+    v.id AS vendor_id, \
+    v.name AS vendor_name, \
+    v.email AS vendor_email, \
+    v.phone AS vendor_phone";
+
+
+// Static query allocated once on first use
+pub static GET_ORDER_BY_ID_QUERY: LazyLock<String> = LazyLock::new(|| {
+    format!(
+        "SELECT {ORDER_DETAILS_COLUMNS} \
+         FROM orders o \
+         JOIN users u ON o.customer_id = u.id \
+         JOIN items i ON o.item_id = i.id \
+         LEFT JOIN users v ON i.vendor_id = v.id \
+         WHERE o.id = $1"
+    )
+});

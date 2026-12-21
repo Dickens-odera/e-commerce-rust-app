@@ -34,7 +34,10 @@ pub fn router(state: AppState) -> Router {
         )
         
         //product orders
-        .route("/orders", get(orders::list_orders))
+        .route("/orders", get(orders::list_orders).post(orders::create_order))
+        .route("/orders/{id}", get(orders::get_order_by_id)
+            .delete(orders::delete_order)
+            .patch(orders::update_order))
         ;
 
     Router::new()

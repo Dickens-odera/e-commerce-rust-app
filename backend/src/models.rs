@@ -1,5 +1,6 @@
 use serde::{Serialize, Deserialize};
 use chrono::{DateTime, Utc};
+use sqlx::{postgres::PgRow, FromRow, Row};
 
 #[derive(Debug, Serialize, Deserialize, sqlx::FromRow)]
 pub struct Item{
@@ -118,4 +119,64 @@ pub struct ChangePasswordInput{
 #[derive(Deserialize)]
 pub struct NameUpdateInput{
     pub name: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct OrderDetails {
+    pub id: i64,
+    pub status: String,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: Option<DateTime<Utc>>,
+    pub customer: UserSummary,
+    pub item: ItemSummary,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct UserSummary {
+    pub id: i64,
+    pub name: String,
+    pub email: String,
+    pub phone: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct ItemSummary {
+    pub id: i64,
+    pub name: String,
+    pub price: i64, // Update if your `items.price` column is f64 or Decimal
+    pub vendor: Option<UserSummary>,
+}
+
+// 4. Map flat joined row into nested structs
+impl<'r> FromRow<'r, PgRow> for OrderDetails {
+    fn from_row(row: &'r PgRow) -> Result<Self, sqlx::Error> {
+        let vendor = match row.try_get::<Option<i64>, _>("vendor_id")? {
+            Some(id) => Some(UserSummary {
+                id,
+                name: row.try_get("vendor_name")?,
+                email: row.try_get("vendor_email")?,
+                phone: row.try_get("vendor_phone")?,
+            }),
+            None => None,
+        };
+
+        Ok(Self {
+            id: row.try_get("id")?,
+            status: row.try_get("status")?,
+            created_at: row.try_get("created_at")?,
+            updated_at: row.try_get("updated_at")?,
+            customer: UserSummary {
+                id: row.try_get("customer_id")?,
+                name: row.try_get("customer_name")?,
+                email: row.try_get("customer_email")?,
+                phone: row.try_get("customer_phone")?,
+            },
+            item: ItemSummary {
+                id: row.try_get("item_id")?,
+                name: row.try_get("item_name")?,
+                price: row.try_get("item_price")?,
+                vendor,
+            },
+        })
+    }
 }
