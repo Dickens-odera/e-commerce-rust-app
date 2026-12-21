@@ -24,7 +24,8 @@ pub fn router(state: AppState) -> Router {
         .route("/users/{id}", get(users::user_detail).delete(users::delete)) 
         
         //Items(Products)
-        .route("/products", get(items::list_items).post(items::create_item))
+        .route("/products", get(items::list_items)
+            .post(items::create_item))
         .route("/products/{id}", get(items::get_item_by_id)
             .delete(items::delete_item)
             .patch(items::update_item)
