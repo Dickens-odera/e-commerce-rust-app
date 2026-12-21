@@ -1,69 +1,18 @@
 use std::sync::LazyLock;
 use sqlx::AssertSqlSafe;
 use axum::{
-    extract::{Path, Query, State},
+    extract::{Path, State},
     Json,
     http::StatusCode
 };
-use serde::{Serialize, Deserialize};
-use rust_decimal::Decimal;
 use crate::auth::AuthUser;
 use crate::error::{AppError, AppResult, require};
 use deadpool_redis::redis::{pipe, AsyncCommands};
 use deadpool_redis::{Pool as RedisPool};
 
 use crate::state::AppState;
-use chrono::{DateTime, Utc};
-
-#[derive(Debug, Serialize, Deserialize, sqlx::FromRow)]
-pub struct Item{
-    pub id: i64,
-    pub vendor_id: Option<i64>,
-    pub title: String,
-    pub description: String,
-    pub price: f64, //Option<Decimal>,
-    pub availability: String,
-    pub quantity: Option<i64>,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: Option<DateTime<Utc>>
-}
-
-#[derive(Debug, Deserialize, sqlx::FromRow)]
-pub struct ItemRequestInput{
-    pub title: String,
-    pub description: String,
-    pub price: f64, //make it String and convert later
-    pub quantity: i64,
-    //pub qty: u64, //how many are in stock
-}
-
-#[derive(Debug, Deserialize)]
-pub struct ItemUpdateRequest{
-    pub title: Option<String>,
-    pub description: Option<String>,
-    pub price: Option<i64>,
-    pub quantity: Option<i64>,
-    pub availability: Option<String>,
-}
-
-impl ItemUpdateRequest{
-    pub fn has_no_updates(&self) -> bool {
-        let is_blank = |opt: &Option<String>| {
-            opt.as_deref().map(str::trim).is_none_or(str::is_empty)
-        };
-
-        is_blank(&self.title)
-            && is_blank(&self.description)
-            && is_blank(&self.availability)
-            && self.price.is_none()
-            && self.quantity.is_none()
-    }
-}
-
-pub const ITEM_COLUMNS: &str = "id, vendor_id, title, description, price, availability, created_at, updated_at, quantity"; //vendor_id, price, updated_at
-pub const IN_STOCK: &str = "In Stock";
-pub const OUT_OF_STOCK: &str = "Out of Stock";
-pub const CACHE_TTL_SEC: u64 = 300; //5 Minutes
+use crate::models::{Item, ItemRequestInput, ItemUpdateRequest};
+use crate::constants::{ITEM_COLUMNS, IN_STOCK, CACHE_TTL_SEC};
 
 pub async fn create_item(
     State(state): State<AppState>,

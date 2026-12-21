@@ -4,6 +4,9 @@ mod state;
 mod handlers;
 mod routes;
 mod auth;
+mod models;
+mod constants;
+
 
 use sqlx::postgres::PgPoolOptions;
 use tracing_subscriber::EnvFilter;

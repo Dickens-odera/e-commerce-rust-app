@@ -1,0 +1,121 @@
+use serde::{Serialize, Deserialize};
+use chrono::{DateTime, Utc};
+
+#[derive(Debug, Serialize, Deserialize, sqlx::FromRow)]
+pub struct Item{
+    pub id: i64,
+    pub vendor_id: Option<i64>,
+    pub title: String,
+    pub description: String,
+    pub price: f64, //Option<Decimal>,
+    pub availability: String,
+    pub quantity: Option<i64>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: Option<DateTime<Utc>>
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ItemRequestInput{
+    pub title: String,
+    pub description: String,
+    pub price: f64, //make it String and convert later
+    pub quantity: i64,
+    //pub qty: u64, //how many are in stock
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ItemUpdateRequest{
+    pub title: Option<String>,
+    pub description: Option<String>,
+    pub price: Option<i64>,
+    pub quantity: Option<i64>,
+    pub availability: Option<String>,
+}
+
+impl ItemUpdateRequest{
+    pub fn has_no_updates(&self) -> bool {
+        let is_blank = |opt: &Option<String>| {
+            opt.as_deref().map(str::trim).is_none_or(str::is_empty)
+        };
+
+        is_blank(&self.title)
+            && is_blank(&self.description)
+            && is_blank(&self.availability)
+            && self.price.is_none()
+            && self.quantity.is_none()
+    }
+}
+
+//Orders
+#[derive(Debug, Serialize, Deserialize, sqlx::FromRow)]
+pub struct Order {
+    pub id: i64,
+    pub customer_id: i64,
+    pub item_id: i64,
+    pub status: String,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: Option<DateTime<Utc>>
+}
+
+#[derive(Debug, Deserialize)]
+pub struct OrderRequest {
+    pub customer_id: i64,
+    pub item_id: i64,
+}
+
+//users
+#[derive(Serialize, sqlx::FromRow)]
+pub struct User {
+    pub id: i64,
+    pub name: String,
+    pub email: String,
+    pub phone: String,
+    pub role: String,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Deserialize)]
+pub struct NewUser{
+    pub name: String, 
+    pub email: String,
+    pub role: String,
+    pub phone: String,
+    pub password: String, //temporary password -> to be changed by user once they login
+}
+
+//Auth
+//what the login form sends
+#[derive(Deserialize)]
+pub struct LoginIput{
+    pub email: String,
+    pub password: String,
+}
+
+//Send as JSON
+#[derive(Serialize)]
+//what a successful login sends back
+pub struct LoginResponse{
+    pub token: String,
+    //who the user is
+    pub user: User,
+}
+
+#[derive(sqlx::FromRow)]
+//what login needs to check the password
+pub struct UserWithHash {
+    pub id: i64,
+    pub role: String,
+    pub password_hash: String,
+}
+
+//Read from JSON    
+#[derive(Deserialize)]
+pub struct ChangePasswordInput{
+    pub current_password: String,
+    pub new_password: String,
+}
+
+#[derive(Deserialize)]
+pub struct NameUpdateInput{
+    pub name: String,
+}

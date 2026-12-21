@@ -1,58 +1,11 @@
-//user authenticatioon, login, sign up, update profile
 use axum::{extract::State, http::StatusCode, Json};
-
-//convert to and fron Json
-use serde::{Deserialize, Serialize};
-
-//for the 2 queries that use the USER_COLUMNS constant
 use sqlx::AssertSqlSafe;
 
-//app crates and tools
 use crate::auth::{AuthUser, create_token, hash_password, verify_password};
 use crate::error::{require, AppError, AppResult};
-use crate::handlers::users::{User, USER_COLUMNS};
 use crate::state::AppState;
-
-//what the login form sends
-#[derive(Deserialize)]
-pub struct LoginIput{
-    pub email: String,
-    pub password: String,
-}
-
-//Send as JSON
-#[derive(Serialize)]
-//what a successful login sends back
-pub struct LoginResponse{
-    pub token: String,
-    //who the user is
-    pub user: User,
-}
-
-#[derive(sqlx::FromRow)]
-//what login needs to check the password
-struct UserWithHash {
-    id: i64,
-    role: String,
-    password_hash: String,
-}
-
-//Read from JSON    
-#[derive(Deserialize)]
-pub struct ChangePasswordInput{
-    pub current_password: String,
-    pub new_password: String,
-}
-
-#[derive(Deserialize)]
-pub struct NameUpdateInput{
-    pub name: String,
-}
-
-//POST /api/auth/login/
-//GET /api/auth/me
-//PUT /api/auth/me
-//PUT /api/auth/password
+use crate::models::{User, LoginIput, LoginResponse, UserWithHash, NameUpdateInput, ChangePasswordInput};
+use crate::constants::{USER_COLUMNS};
 
 pub async fn login(
     State(state): State<AppState>,
@@ -95,7 +48,7 @@ pub async fn me(
     Ok(Json(find_user(&state, user.user_id).await?))
 }
 
-pub async  fn update_name(
+pub async fn update_name(
     State(state): State<AppState>,
     user: AuthUser,
     Json(payload): Json<NameUpdateInput>

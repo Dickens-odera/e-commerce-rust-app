@@ -2,7 +2,7 @@
 //password hashing
 //jwt tokens, issue, verify
 //`AuthUser` extractor -> this is the file that tells us who is actually logged in
-
+use sqlx::PgPool;
 use argon2::{
     password_hash::{phc::PasswordHash, PasswordHasher, PasswordVerifier},
     Argon2
@@ -14,13 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{config::Config, state::AppState};
 use crate::error::{AppError, AppResult};
-
-use sqlx::PgPool;
-
-//constants
-const TOKEN_LIFETIME_HOURS: i64 = 24; // 1 day
-
-//--- passwords ---
+use crate::constants::TOKEN_LIFETIME_HOURS;
 
 //turns a real password into a hashed value that is safe to store in db
 pub fn hash_password(password: &str) -> AppResult<String>{

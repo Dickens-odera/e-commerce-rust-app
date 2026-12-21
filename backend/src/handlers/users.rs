@@ -1,46 +1,16 @@
-
-// GET /api/users
-//DELETE /api/users/{user_id} only admin should be able to remove users
-//user can sign up
 use axum::{
     extract::{Path, State},
     Json,
     http::StatusCode
 };
 
-use chrono::{DateTime, Utc};
-
-use serde::{Serialize, Deserialize};
-
 use sqlx::AssertSqlSafe;
 
 use crate::auth::{hash_password, AuthUser};
 use crate::error::{one_of, require, AppError, AppResult};
 use crate::state::AppState;
-
-#[derive(Serialize, sqlx::FromRow)]
-pub struct User {
-    pub id: i64,
-    pub name: String,
-    pub email: String,
-    pub phone: String,
-    pub role: String,
-    pub created_at: DateTime<Utc>,
-}
-
-#[derive(Deserialize)]
-pub struct NewUser{
-    pub name: String, 
-    pub email: String,
-    pub role: String,
-    pub phone: String,
-    pub password: String, //temporary password -> to be changed by user once they login
-}
-pub struct DeleteUser{
-    pub id: String,
-}
-
-pub const USER_COLUMNS: &str = "id, name, email, role, phone, created_at";
+use crate::models::{User, NewUser};
+use crate::constants::{USER_COLUMNS};
 
 //GET /api/users
 pub async fn list(
