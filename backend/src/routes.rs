@@ -25,7 +25,10 @@ pub fn router(state: AppState) -> Router {
         
         //Items(Products)
         .route("/products", get(items::list_items).post(items::create_item))
-        .route("/products/{id}", get(items::get_item_by_id).delete(items::delete_item));
+        .route("/products/{id}", get(items::get_item_by_id)
+            .delete(items::delete_item)
+            .patch(items::update_item)
+        );
 
     Router::new()
         .nest(&format!("/api/{API_VERSION}"), api) //every route must start with the /api prefix e.g /api/health
