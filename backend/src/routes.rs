@@ -5,6 +5,8 @@ use crate::handlers::auth;
 use crate::handlers::health;
 use crate::handlers::users;
 use crate::handlers::items;
+use crate::handlers::orders;
+
 use crate::state::AppState;
 
 pub const API_VERSION: &str = "v1";
@@ -29,10 +31,14 @@ pub fn router(state: AppState) -> Router {
         .route("/products/{id}", get(items::get_item_by_id)
             .delete(items::delete_item)
             .patch(items::update_item)
-        );
+        )
+        
+        //product orders
+        .route("/orders", get(orders::list_orders))
+        ;
 
     Router::new()
-        .nest(&format!("/api/{API_VERSION}"), api) //every route must start with the /api prefix e.g /api/health
+        .nest(&format!("/api/{API_VERSION}"), api) //every route must start with the /api prefix e.g /api/v1/health
         .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http())
         .with_state(state)
