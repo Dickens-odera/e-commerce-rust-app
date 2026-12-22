@@ -144,11 +144,12 @@ pub struct UserSummary {
 pub struct ItemSummary {
     pub id: i64,
     pub title: String,
+    pub price: f64,
     pub description: String,
     pub availability: String,
+    pub quantity: i64,
     pub created_at: DateTime<Utc>,
     pub updated_at: Option<DateTime<Utc>>,
-    pub price: i64,
     pub vendor: Option<UserSummary>,
 }
 
@@ -186,6 +187,7 @@ impl<'r> FromRow<'r, PgRow> for OrderDetails {
                 description: row.try_get("item_description")?,
                 price: row.try_get("item_price")?,
                 availability: row.try_get("item_availability")?,
+                quantity: row.try_get("item_quantity")?,
                 created_at: row.try_get("item_created_at")?,
                 updated_at: row.try_get("item_updated_at")?,
                 vendor,

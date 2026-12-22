@@ -15,8 +15,7 @@ use crate::constants::{
     GET_ORDER_BY_ID_QUERY, 
     LIST_ORDERS_QUERY, 
     NEW_ORDER_QUERY, 
-    PRODUCT_DETAIL_BY_OWNER_QUERY,
-    OUT_OF_STOCK
+    PRODUCT_DETAIL_QUERY,
 };
 
 pub async fn list_orders(
@@ -52,47 +51,49 @@ pub async fn list_orders(
 pub async fn create_order(
     State(state): State<AppState>,
     user: AuthUser,
-    Json(payload): Json<OrderRequest>
-) -> AppResult<(StatusCode, Json<OrderDetails>)>{
+    Json(payload): Json<OrderRequest>,
+) -> AppResult<(StatusCode, Json<OrderDetails>)> {
     require(&payload.item_id.to_string(), "Item ID")?;
 
-    let item = sqlx::query_as::<_, Item>(AssertSqlSafe(PRODUCT_DETAIL_BY_OWNER_QUERY.as_str()))
-        .bind(payload.item_id)
+    // Attempt atomic stock decrement + order creation in one round-trip
+    let new_order = sqlx::query_as::<_, OrderDetails>(AssertSqlSafe(NEW_ORDER_QUERY.as_str()))
         .bind(user.user_id)
+        .bind(payload.item_id)
         .fetch_optional(&state.db)
         .await?;
 
-    let item = match item {
-        Some(item) => item,
-        None => return Err(AppError::NotFound("Item"))
+    let new_order = match new_order {
+        Some(order) => order,
+        None => {
+            // Only query item details on failure to return a specific error reason
+            let item = sqlx::query_as::<_, Item>(AssertSqlSafe(PRODUCT_DETAIL_QUERY.as_str()))
+                .bind(payload.item_id)
+                .fetch_optional(&state.db)
+                .await?
+                .ok_or(AppError::NotFound("Item"))?;
+
+            if item.vendor_id == Some(user.user_id) {
+                return Err(AppError::BadRequest(
+                    "Cannot create an order from a product you own".to_string(),
+                ));
+            }
+
+            return Err(AppError::BadRequest("Product out of stock".to_string()));
+        }
     };
 
-    if item.vendor_id == Some(user.user_id) {
-        return Err(AppError::BadRequest("Cannot create an order from a product you own".to_string()));
-    }
+    // Invalidate stale products cache + update orders cache
+    if let Ok(mut conn) = state.redis.get().await {
+        let item_cache_key = format!("items:{}", payload.item_id);
+        let mut p = pipe();
+        p.del(&["orders:all", "items:all", &item_cache_key]).ignore();
 
-    if item.availability == OUT_OF_STOCK || item.quantity.unwrap_or(0) == 0 {
-        return Err(AppError::BadRequest("Product out of stock".to_string()));
-    }
-    
-    let new_order: OrderDetails = sqlx::query_as::<_, OrderDetails>(AssertSqlSafe(NEW_ORDER_QUERY.as_str()))
-        .bind(user.user_id)
-        .bind(payload.item_id)
-        .fetch_one(&state.db)
-        .await?;
-
-    // Single redis connection + single network round-trip to invalidate orders cache and update order item cache
-    if let Ok(json_str) = serde_json::to_string(&new_order){
-        if let Ok(mut conn) = state.redis.get().await {
-            let order_item_key: String = format!("orders:{}", new_order.id);
-            let _: Result<(), _> = pipe()
-                .del("orders:all")
-                .ignore()
-                .set_ex(&order_item_key, json_str, CACHE_TTL_SEC)
-                .ignore()
-                .query_async(&mut *conn)
-                .await;
+        if let Ok(json_str) = serde_json::to_string(&new_order) {
+            let order_item_key = format!("orders:{}", new_order.id);
+            p.set_ex(&order_item_key, json_str, CACHE_TTL_SEC).ignore();
         }
+
+        let _: Result<(), _> = p.query_async(&mut *conn).await;
     }
 
     Ok((StatusCode::CREATED, Json(new_order)))

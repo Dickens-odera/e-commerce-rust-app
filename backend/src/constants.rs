@@ -23,7 +23,8 @@ pub const ORDER_DETAILS_COLUMNS: &str = "\
     i.id AS item_id, \
     i.title AS item_title, \
     i.description AS item_description, \
-    i.availability AS item_availability \
+    i.quantity AS item_quantity, \
+    i.availability AS item_availability, \
     i.price AS item_price, \
     i.created_at AS item_created_at, \
     i.updated_at AS item_updated_at, \
@@ -71,14 +72,39 @@ pub static PRODUCT_UPDATE_QUERY: LazyLock<String> = LazyLock::new(|| {
     )
 });
 
+//merges the stock decrement and order insertion into a single atomic CTE query.
 pub static NEW_ORDER_QUERY: LazyLock<String> = LazyLock::new(|| {
     format!(
-        "INSERT INTO orders(customer_id, item_id) \
-        VALUES($1, $2) \
-        RETURNING {ORDER_DETAILS_COLUMNS}"
+        "WITH updated_item AS ( \
+            UPDATE items \
+            SET quantity = quantity - 1, \
+                availability = CASE WHEN quantity - 1 <= 0 THEN '{OUT_OF_STOCK}' ELSE availability END, \
+                updated_at = NOW() \
+            WHERE id = $2 \
+              AND (vendor_id IS NULL OR vendor_id != $1) \
+              AND availability = '{IN_STOCK}' \
+              AND quantity > 0 \
+            RETURNING id \
+        ), \
+        o AS ( \
+            INSERT INTO orders (customer_id, item_id) \
+            SELECT $1, id FROM updated_item \
+            RETURNING {PRODUCT_ORDER_COLUMNS} \
+        ) \
+        SELECT {ORDER_DETAILS_COLUMNS} \
+        FROM o \
+        JOIN users u ON o.customer_id = u.id \
+        JOIN items i ON o.item_id = i.id \
+        LEFT JOIN users v ON i.vendor_id = v.id"
     )
 });
 
 pub static PRODUCT_DETAIL_BY_OWNER_QUERY: LazyLock<String> = LazyLock::new(|| {
     format!("SELECT {ITEM_COLUMNS} FROM items WHERE id = $1 AND vendor_id = $2")
+}); 
+
+pub static PRODUCT_DETAIL_QUERY: LazyLock<String> = LazyLock::new(|| {
+    format!(
+        "SELECT {ITEM_COLUMNS} FROM items WHERE id = $1"
+    )
 });
