@@ -6,10 +6,10 @@ use axum::{
 };
 use deadpool_redis::redis::{pipe, AsyncCommands};
 
-use crate::{error::{AppError, AppResult, require}, models::Item};
+use crate::{error::{AppError, AppResult, require}};
 use crate::auth::{AuthUser};
 use crate::state::AppState;
-use crate::models::{Order, OrderRequest, OrderDetails};
+use crate::models::{Order, OrderRequest, OrderDetails, Item};
 use crate::constants::{
     CACHE_TTL_SEC, 
     GET_ORDER_BY_ID_QUERY, 
@@ -141,5 +141,37 @@ pub async fn update_order(
     _user: AuthUser,
     Path(id): Path<i64>
 ) -> AppResult<Json<Order>>{
+    todo!()
+}
+
+pub async fn accept_order(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<i64>
+)-> AppResult<StatusCode>{
+    todo!()
+}
+
+pub async fn cancel_order(
+    State(state): State<AppState>,
+    _user: AuthUser,
+    Path(id): Path<i64>
+) -> AppResult<(StatusCode, Json<OrderDetails>)>{
+    todo!()
+}
+
+pub async fn initiate_order_dispute(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<i64>
+) -> AppResult<(StatusCode, Json<OrderDetails>)>{
+    todo!()
+}
+
+pub async fn complete_order(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<i64>
+) -> AppResult<StatusCode>{
     todo!()
 }
