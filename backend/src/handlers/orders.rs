@@ -6,11 +6,18 @@ use axum::{
 };
 use deadpool_redis::redis::{pipe, AsyncCommands};
 
-use crate::error::{AppError, AppResult, require};
+use crate::{error::{AppError, AppResult, require}, models::Item};
 use crate::auth::{AuthUser};
 use crate::state::AppState;
 use crate::models::{Order, OrderRequest, OrderDetails};
-use crate::constants::{CACHE_TTL_SEC, GET_ORDER_BY_ID_QUERY, LIST_ORDERS_QUERY, NEW_ORDER_QUERY};
+use crate::constants::{
+    CACHE_TTL_SEC, 
+    GET_ORDER_BY_ID_QUERY, 
+    LIST_ORDERS_QUERY, 
+    NEW_ORDER_QUERY, 
+    PRODUCT_DETAIL_BY_OWNER_QUERY,
+    OUT_OF_STOCK
+};
 
 pub async fn list_orders(
     State(state): State<AppState>,
@@ -47,18 +54,34 @@ pub async fn create_order(
     user: AuthUser,
     Json(payload): Json<OrderRequest>
 ) -> AppResult<(StatusCode, Json<OrderDetails>)>{
-    require(&payload.customer_id.to_string(), "Customer Id")?;
     require(&payload.item_id.to_string(), "Item ID")?;
 
-    //we need to check if this item really exists and or whether this customer exists
-    //check also that the customer making this call is not the same vendor of the item
+    let item = sqlx::query_as::<_, Item>(AssertSqlSafe(PRODUCT_DETAIL_BY_OWNER_QUERY.as_str()))
+        .bind(payload.item_id)
+        .bind(user.user_id)
+        .fetch_optional(&state.db)
+        .await?;
+
+    let item = match item {
+        Some(item) => item,
+        None => return Err(AppError::NotFound("Item"))
+    };
+
+    if item.vendor_id == Some(user.user_id) {
+        return Err(AppError::BadRequest("Cannot create an order from a product you own".to_string()));
+    }
+
+    if item.availability == OUT_OF_STOCK || item.quantity.unwrap_or(0) == 0 {
+        return Err(AppError::BadRequest("Product out of stock".to_string()));
+    }
+    
     let new_order: OrderDetails = sqlx::query_as::<_, OrderDetails>(AssertSqlSafe(NEW_ORDER_QUERY.as_str()))
         .bind(user.user_id)
         .bind(payload.item_id)
         .fetch_one(&state.db)
         .await?;
 
-    // Single redis connection + single network round-trip to invalidate orders cache and update order cache
+    // Single redis connection + single network round-trip to invalidate orders cache and update order item cache
     if let Ok(json_str) = serde_json::to_string(&new_order){
         if let Ok(mut conn) = state.redis.get().await {
             let order_item_key: String = format!("orders:{}", new_order.id);

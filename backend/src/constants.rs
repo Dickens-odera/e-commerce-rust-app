@@ -78,3 +78,7 @@ pub static NEW_ORDER_QUERY: LazyLock<String> = LazyLock::new(|| {
         RETURNING {ORDER_DETAILS_COLUMNS}"
     )
 });
+
+pub static PRODUCT_DETAIL_BY_OWNER_QUERY: LazyLock<String> = LazyLock::new(|| {
+    format!("SELECT {ITEM_COLUMNS} FROM items WHERE id = $1 AND vendor_id = $2")
+});

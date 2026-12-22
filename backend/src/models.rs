@@ -60,7 +60,6 @@ pub struct Order {
 
 #[derive(Debug, Deserialize, sqlx::FromRow)]
 pub struct OrderRequest {
-    pub customer_id: i64,
     pub item_id: i64,
 }
 
