@@ -7,6 +7,7 @@ mod auth;
 mod models;
 mod constants;
 mod helpers;
+mod response;
 
 use sqlx::postgres::PgPoolOptions;
 use tracing_subscriber::EnvFilter;

@@ -11,6 +11,7 @@ use crate::auth::{AuthUser};
 use crate::state::AppState;
 use crate::models::{Order, OrderRequest, OrderDetails, Item};
 use crate::helpers::{sync_order_cache};
+use crate::response::{ApiJson, ApiResponse};
 
 use crate::constants::{
     CACHE_TTL_SEC, 
@@ -18,7 +19,6 @@ use crate::constants::{
     LIST_ORDERS_QUERY, 
     NEW_ORDER_QUERY, 
     PRODUCT_DETAIL_QUERY,
-    ORDER_STATUS_UPDATE_QUERY,
     CANCEL_ORDER_QUERY,
     ROLE_ADMIN,
 
@@ -30,14 +30,14 @@ use crate::constants::{
 pub async fn list_orders(
     State(state): State<AppState>,
     _user: AuthUser
-) -> AppResult<Json<Vec<OrderDetails>>>{
+) -> AppResult<ApiResponse<Vec<OrderDetails>>>{
     let cache_key: String = format!("orders:all");
 
     //cache-aside approach
     if let Ok(mut conn) = state.redis.get().await{
         if let Ok(Some(cached_json)) = conn.get::<_, Option<String>>(&cache_key).await{
             if let Ok(orders) = serde_json::from_str::<Vec<OrderDetails>>(&cached_json){
-                return Ok(Json(orders))
+                return Ok(ApiResponse::ok("Orders retrieved successfully", orders))
             }
         }
     }
@@ -54,7 +54,7 @@ pub async fn list_orders(
         }
     }
 
-    Ok(Json(orders))
+    Ok(ApiResponse::ok("Orders retrieved successfully", orders))
 }
 
 pub async fn create_order(
