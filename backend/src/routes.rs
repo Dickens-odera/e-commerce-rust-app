@@ -1,4 +1,4 @@
-use axum::{routing::{get, post}, Router};
+use axum::{routing::{get, post, patch}, Router};
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
 
 use crate::handlers::auth;
@@ -38,6 +38,11 @@ pub fn router(state: AppState) -> Router {
         .route("/orders/{id}", get(orders::get_order_by_id)
             .delete(orders::delete_order)
             .patch(orders::update_order))
+            
+        .route("/orders/{id}/accept", patch(orders::accept_order))
+        .route("/orders/{id}/complete", patch(orders::complete_order))
+        .route("/orders/{id}/dispute/initiate", patch(orders::initiate_order_dispute))
+        .route("/orders/{id}/cancel", patch(orders::cancel_order))
         ;
 
     Router::new()

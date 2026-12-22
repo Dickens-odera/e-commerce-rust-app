@@ -5,6 +5,17 @@ pub const ITEM_COLUMNS: &str = "id, vendor_id, title, description, price, availa
 pub const PRODUCT_ORDER_COLUMNS: &str = "id, item_id, customer_id, status, created_at, updated_at";
 pub const IN_STOCK: &str = "In Stock";
 pub const OUT_OF_STOCK: &str = "Out of Stock";
+
+pub const ORDER_STATUS_CANCELLED: &str = "Cancelled";
+pub const ORDER_STATUS_ACCEPTED: &str = "Accepted";
+pub const ORDER_STATUS_COMPLETED: &str = "Completed";
+pub const ORDER_STATUS_DISPUTED: &str = "Disputed";
+pub const ORDER_STATUS_CREATED: &str = "Created";
+
+pub const ROLE_ADMIN: &str = "admin";
+pub const ROLE_CUSTOMER: &str = "customer";
+pub const ROLE_VENDOR: &str = "vendor";
+
 pub const CACHE_TTL_SEC: u64 = 300; //5 Minutes
 pub const TOKEN_LIFETIME_HOURS: i64 = 24; // 1 day
 
@@ -99,6 +110,12 @@ pub static NEW_ORDER_QUERY: LazyLock<String> = LazyLock::new(|| {
     )
 });
 
+pub static ORDER_STATUS_UPDATE_QUERY: LazyLock<String> = LazyLock::new(||{
+    format!(
+        "UPDATE orders SET status = $1 WHERE id = $2 RETURNING {ORDER_DETAILS_COLUMNS}"
+    )
+});
+
 pub static PRODUCT_DETAIL_BY_OWNER_QUERY: LazyLock<String> = LazyLock::new(|| {
     format!("SELECT {ITEM_COLUMNS} FROM items WHERE id = $1 AND vendor_id = $2")
 }); 
@@ -106,5 +123,29 @@ pub static PRODUCT_DETAIL_BY_OWNER_QUERY: LazyLock<String> = LazyLock::new(|| {
 pub static PRODUCT_DETAIL_QUERY: LazyLock<String> = LazyLock::new(|| {
     format!(
         "SELECT {ITEM_COLUMNS} FROM items WHERE id = $1"
+    )
+});
+
+pub static CANCEL_ORDER_QUERY: LazyLock<String> = LazyLock::new(|| {
+    format!(
+        "WITH updated_order AS (
+            UPDATE orders
+            SET status = 'Cancelled', updated_at = NOW()
+            WHERE id = $1 AND status NOT IN ('Completed', 'Disputed', 'Cancelled')
+            RETURNING {PRODUCT_ORDER_COLUMNS}
+        ),
+        restored_item AS (
+            UPDATE items
+            SET quantity = quantity + 1,
+                availability = '{IN_STOCK}',
+                updated_at = NOW()
+            WHERE id = (SELECT item_id FROM updated_order)
+            RETURNING {ITEM_COLUMNS}
+        )
+        SELECT {ORDER_DETAILS_COLUMNS}
+        FROM updated_order o
+        JOIN users u ON o.customer_id = u.id
+        JOIN restored_item i ON o.item_id = i.id
+        LEFT JOIN users v ON i.vendor_id = v.id"
     )
 });

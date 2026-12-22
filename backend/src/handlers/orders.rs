@@ -10,12 +10,21 @@ use crate::{error::{AppError, AppResult, require}};
 use crate::auth::{AuthUser};
 use crate::state::AppState;
 use crate::models::{Order, OrderRequest, OrderDetails, Item};
+use crate::helpers::{sync_order_cache};
+
 use crate::constants::{
     CACHE_TTL_SEC, 
     GET_ORDER_BY_ID_QUERY, 
     LIST_ORDERS_QUERY, 
     NEW_ORDER_QUERY, 
     PRODUCT_DETAIL_QUERY,
+    ORDER_STATUS_UPDATE_QUERY,
+    CANCEL_ORDER_QUERY,
+    ROLE_ADMIN,
+
+    ORDER_STATUS_CANCELLED,
+    ORDER_STATUS_DISPUTED,
+    ORDER_STATUS_COMPLETED,
 };
 
 pub async fn list_orders(
@@ -82,7 +91,7 @@ pub async fn create_order(
         }
     };
 
-    // Invalidate stale products cache + update orders cache
+    // Invalidate stale products cache + update orders cache in a single redis pipeline
     if let Ok(mut conn) = state.redis.get().await {
         let item_cache_key = format!("items:{}", payload.item_id);
         let mut p = pipe();
@@ -129,6 +138,59 @@ pub async fn get_order_by_id(
     Ok(Json(order))
 }
 
+//ensure that the order exists
+//ensure that the user making this request is either  an admin, the customer who placed the order or the vendor who owns the item in this order
+//check that this order is not undergoing any disputes between the customer and the vendor
+//check that this order was not marked as complete
+//update status to cancelled and return order details
+//invalidate all orders cache
+//override this order's cache 
+//invalidate all items caches
+//invalidate item's cache
+//can we handle event streaming here with kafka and how do we turn it best into a microservice based architecture and ensure there is data parity?
+//what should happend when an order is cancelled?, send out emails?, notifications?, 
+//what if the customer had paid for this order and it ended up being accidentally cancelled before payment confirmation?
+//what if the vendor just created a fake item to scam clients and this ended up being a scam after payment?
+pub async fn cancel_order(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<i64>,
+) -> AppResult<(StatusCode, Json<OrderDetails>)> {
+    let existing_order = sqlx::query_as::<_, OrderDetails>(AssertSqlSafe(GET_ORDER_BY_ID_QUERY.as_str()))
+        .bind(id)
+        .fetch_optional(&state.db)
+        .await?
+        .ok_or_else(|| AppError::NotFound("Order".into()))?;
+
+    let is_admin: bool = user.role == ROLE_ADMIN;
+    let is_customer: bool = existing_order.customer.id == user.user_id;
+    let is_vendor: bool = existing_order.item.vendor.as_ref().map(|v| v.id) == Some(user.user_id);
+
+    if !is_admin && !is_customer && !is_vendor {
+        return Err(AppError::Forbidden);
+    }
+
+    match existing_order.status.as_str() {
+        ORDER_STATUS_DISPUTED => return Err(AppError::BadRequest("Cannot cancel a disputed order".into())),
+        ORDER_STATUS_COMPLETED => return Err(AppError::BadRequest("Cannot cancel a completed order".into())),
+        ORDER_STATUS_CANCELLED => return Err(AppError::BadRequest("Order is already cancelled".into())),
+        _ => {}
+    }
+
+    // Atomically update order status, restore item stock, and fetch full details
+    let cancelled_order = sqlx::query_as::<_, OrderDetails>(AssertSqlSafe(CANCEL_ORDER_QUERY.as_str()))
+        .bind(id)
+        .fetch_optional(&state.db)
+        .await?
+        .ok_or_else(|| {
+            AppError::BadRequest("Order could not be cancelled due to a status change".into())
+        })?;
+
+    sync_order_cache(&state.redis, &cancelled_order).await;
+
+    Ok((StatusCode::OK, Json(cancelled_order)))
+}
+
 pub async fn delete_order(
     State(state): State<AppState>,
     _user: AuthUser,
@@ -150,14 +212,6 @@ pub async fn accept_order(
     user: AuthUser,
     Path(id): Path<i64>
 )-> AppResult<StatusCode>{
-    todo!()
-}
-
-pub async fn cancel_order(
-    State(state): State<AppState>,
-    _user: AuthUser,
-    Path(id): Path<i64>
-) -> AppResult<(StatusCode, Json<OrderDetails>)>{
     todo!()
 }
 
