@@ -10,13 +10,13 @@ use crate::error::{AppError, AppResult, require};
 use crate::auth::{AuthUser};
 use crate::state::AppState;
 use crate::models::{Order, OrderRequest, OrderDetails};
-use crate::constants::{CACHE_TTL_SEC, GET_ORDER_BY_ID_QUERY, LIST_ORDERS_QUERY};
+use crate::constants::{CACHE_TTL_SEC, GET_ORDER_BY_ID_QUERY, LIST_ORDERS_QUERY, NEW_ORDER_QUERY};
 
 pub async fn list_orders(
     State(state): State<AppState>,
     _user: AuthUser
 ) -> AppResult<Json<Vec<OrderDetails>>>{
-    let cache_key: String = format!("orders::all");
+    let cache_key: String = format!("orders:all");
 
     //cache-aside approach
     if let Ok(mut conn) = state.redis.get().await{
@@ -44,10 +44,35 @@ pub async fn list_orders(
 
 pub async fn create_order(
     State(state): State<AppState>,
-    _user: AuthUser,
+    user: AuthUser,
     Json(payload): Json<OrderRequest>
-) -> AppResult<StatusCode>{
-    todo!()
+) -> AppResult<(StatusCode, Json<OrderDetails>)>{
+    require(&payload.customer_id.to_string(), "Customer Id")?;
+    require(&payload.item_id.to_string(), "Item ID")?;
+
+    //we need to check if this item really exists and or whether this customer exists
+    //check also that the customer making this call is not the same vendor of the item
+    let new_order: OrderDetails = sqlx::query_as::<_, OrderDetails>(AssertSqlSafe(NEW_ORDER_QUERY.as_str()))
+        .bind(user.user_id)
+        .bind(payload.item_id)
+        .fetch_one(&state.db)
+        .await?;
+
+    // Single redis connection + single network round-trip to invalidate orders cache and update order cache
+    if let Ok(json_str) = serde_json::to_string(&new_order){
+        if let Ok(mut conn) = state.redis.get().await {
+            let order_item_key: String = format!("orders:{}", new_order.id);
+            let _: Result<(), _> = pipe()
+                .del("orders:all")
+                .ignore()
+                .set_ex(&order_item_key, json_str, CACHE_TTL_SEC)
+                .ignore()
+                .query_async(&mut *conn)
+                .await;
+        }
+    }
+
+    Ok((StatusCode::CREATED, Json(new_order)))
 }
 
 pub async fn get_order_by_id(

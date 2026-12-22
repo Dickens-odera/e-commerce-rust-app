@@ -70,3 +70,11 @@ pub static PRODUCT_UPDATE_QUERY: LazyLock<String> = LazyLock::new(|| {
             RETURNING {ITEM_COLUMNS}"
     )
 });
+
+pub static NEW_ORDER_QUERY: LazyLock<String> = LazyLock::new(|| {
+    format!(
+        "INSERT INTO orders(customer_id, item_id) \
+        VALUES($1, $2) \
+        RETURNING {ORDER_DETAILS_COLUMNS}"
+    )
+});

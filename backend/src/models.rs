@@ -58,7 +58,7 @@ pub struct Order {
     pub updated_at: Option<DateTime<Utc>>
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, sqlx::FromRow)]
 pub struct OrderRequest {
     pub customer_id: i64,
     pub item_id: i64,
@@ -149,7 +149,7 @@ pub struct ItemSummary {
     pub availability: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: Option<DateTime<Utc>>,
-    pub price: i64, // Update if your `items.price` column is f64 or Decimal
+    pub price: i64,
     pub vendor: Option<UserSummary>,
 }
 

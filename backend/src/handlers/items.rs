@@ -179,7 +179,7 @@ pub async fn update_item(
         if let Ok(mut conn) = state.redis.get().await {
             let cache_key: String = format!("item:{}", id);
             let _: Result<(), _> = pipe()
-                .del("items::all")
+                .del("items:all")
                 .ignore()
                 .set_ex(&cache_key, json_str, CACHE_TTL_SEC)
                 .ignore()
@@ -198,8 +198,8 @@ pub async fn invalidate_products_cache(redis: &RedisPool, item_id: Option<i64>){
 
     if let Some(id) = item_id {
         let item_key: String = format!("item:{id}");
-        let _: Result<(), _> = conn.del(&["items::all", item_key.as_str()]).await;
+        let _: Result<(), _> = conn.del(&["items:all", item_key.as_str()]).await;
     }else {
-        let _: Result<(),_> = conn.del("items::all").await;
+        let _: Result<(),_> = conn.del("items:all").await;
     }
 }
