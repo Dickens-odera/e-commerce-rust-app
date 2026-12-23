@@ -11,12 +11,15 @@ use crate::{error::{AppError, AppResult, AppJson, require}};
 use crate::auth::{AuthUser};
 use crate::state::AppState;
 use crate::models::{OrderRequest, OrderDetails, Item};
-use crate::helpers::{sync_order_cache};
+use crate::helpers::{sync_order_cache, ensure_can_view_order};
 
 use crate::constants::{
     CACHE_TTL_SEC, 
     GET_ORDER_BY_ID_QUERY, 
     LIST_ORDERS_QUERY, 
+    LIST_ALL_ORDERS_QUERY,
+    LIST_CUSTOMER_ORDERS_QUERY,
+    LIST_VENDOR_ORDERS_QUERY,
     NEW_ORDER_QUERY, 
     PRODUCT_DETAIL_QUERY,
     CANCEL_ORDER_QUERY,
@@ -29,28 +32,49 @@ use crate::constants::{
 
 pub async fn list_orders(
     State(state): State<AppState>,
-    _user: AuthUser
-) -> AppResult<ApiResponse<Vec<OrderDetails>>>{
-    let cache_key: String = format!("orders:all");
+    user: AuthUser,
+) -> AppResult<ApiResponse<Vec<OrderDetails>>> {
+    let cache_key = match user.role.as_str() {
+        "admin" => "orders:all".to_string(),
+        "vendor" => format!("orders:vendor:{}", user.user_id),
+        "customer" => format!("orders:customer:{}", user.user_id),
+        _ => return Err(AppError::Forbidden),
+    };
 
-    //cache-aside approach
-    if let Ok(mut conn) = state.redis.get().await{
-        if let Ok(Some(cached_json)) = conn.get::<_, Option<String>>(&cache_key).await{
-            if let Ok(orders) = serde_json::from_str::<Vec<OrderDetails>>(&cached_json){
-                return Ok(ApiResponse::ok("Orders retrieved successfully", orders))
+    // Cache-aside lookup scoped to role/user
+    if let Ok(mut conn) = state.redis.get().await {
+        if let Ok(Some(cached_json)) = conn.get::<_, Option<String>>(&cache_key).await {
+            if let Ok(orders) = serde_json::from_str::<Vec<OrderDetails>>(&cached_json) {
+                return Ok(ApiResponse::ok("Orders retrieved successfully", orders));
             }
         }
     }
 
-    //get from db if no cache exists
-    let orders = sqlx::query_as::<_, OrderDetails>(AssertSqlSafe(LIST_ORDERS_QUERY.as_str()))
-        .fetch_all(&state.db)
-        .await?;
+    let orders = match user.role.as_str() {
+        "admin" => {
+            sqlx::query_as::<_, OrderDetails>(AssertSqlSafe(LIST_ALL_ORDERS_QUERY.as_str()))
+                .fetch_all(&state.db)
+                .await?
+        }
+        "vendor" => {
+            sqlx::query_as::<_, OrderDetails>(AssertSqlSafe(LIST_VENDOR_ORDERS_QUERY.as_str()))
+                .bind(user.user_id)
+                .fetch_all(&state.db)
+                .await?
+        }
+        "customer" => {
+            sqlx::query_as::<_, OrderDetails>(AssertSqlSafe(LIST_CUSTOMER_ORDERS_QUERY.as_str()))
+                .bind(user.user_id)
+                .fetch_all(&state.db)
+                .await?
+        }
+        _ => return Err(AppError::Forbidden),
+    };
 
-    //cache for 5 minutes
-    if let Ok(mut conn) = state.redis.get().await{
-        if let Ok(json_str) = serde_json::to_string(&orders){
-            let _: Result<(), _> = conn.set_ex(cache_key, json_str, CACHE_TTL_SEC).await;
+    // Cache for 5 minutes
+    if let Ok(mut conn) = state.redis.get().await {
+        if let Ok(json_str) = serde_json::to_string(&orders) {
+            let _: Result<(), _> = conn.set_ex(&cache_key, json_str, CACHE_TTL_SEC).await;
         }
     }
 
@@ -92,18 +116,7 @@ pub async fn create_order(
     };
 
     // Invalidate stale products cache + update orders cache in a single redis pipeline
-    if let Ok(mut conn) = state.redis.get().await {
-        let item_cache_key = format!("items:{}", payload.item_id);
-        let mut p = pipe();
-        p.del(&["orders:all", "items:all", &item_cache_key]).ignore();
-
-        if let Ok(json_str) = serde_json::to_string(&new_order) {
-            let order_item_key = format!("orders:{}", new_order.id);
-            p.set_ex(&order_item_key, json_str, CACHE_TTL_SEC).ignore();
-        }
-
-        let _: Result<(), _> = p.query_async(&mut *conn).await;
-    }
+    sync_order_cache(&state.redis, &new_order).await;
 
     Ok(ApiResponse::created("Order created successfully", new_order))
 }
@@ -111,13 +124,14 @@ pub async fn create_order(
 pub async fn get_order_by_id(
     State(state): State<AppState>,
     Path(id): Path<i64>,
-    _user: AuthUser,
-) -> AppResult<ApiResponse<OrderDetails>>{
-    let cached_key: String = format!("orders:{}", id);
+    user: AuthUser,
+) -> AppResult<ApiResponse<OrderDetails>> {
+    let cached_key = format!("orders:{}", id);
 
     if let Ok(mut conn) = state.redis.get().await {
-        if let Ok(Some(cached_json)) = conn.get::<_, Option<String>>(&cached_key).await{
-            if let Ok(order) = serde_json::from_str::<OrderDetails>(&cached_json){
+        if let Ok(Some(cached_json)) = conn.get::<_, Option<String>>(&cached_key).await {
+            if let Ok(order) = serde_json::from_str::<OrderDetails>(&cached_json) {
+                ensure_can_view_order(&user, &order)?;
                 return Ok(ApiResponse::ok("Order details retrieved successfully", order));
             }
         }
@@ -129,12 +143,15 @@ pub async fn get_order_by_id(
         .await?
         .ok_or_else(|| AppError::NotFound("Order".into()))?;
 
-    if let Ok(mut conn) = state.redis.get().await{
-        if let Ok(json_str) = serde_json::to_string(&order){
-            let _: Result<(), _> =  conn.set_ex(&cached_key, json_str, CACHE_TTL_SEC).await;
+    // Cache the valid order before checking access so subsequent legitimate requests hit Redis
+    if let Ok(mut conn) = state.redis.get().await {
+        if let Ok(json_str) = serde_json::to_string(&order) {
+            let _: Result<(), _> = conn.set_ex(&cached_key, json_str, CACHE_TTL_SEC).await;
         }
     }
-    
+
+    ensure_can_view_order(&user, &order)?;
+
     Ok(ApiResponse::ok("Order details retrieved successfully", order))
 }
 

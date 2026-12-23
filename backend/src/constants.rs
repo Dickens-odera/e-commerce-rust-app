@@ -69,6 +69,41 @@ pub static LIST_ORDERS_QUERY: LazyLock<String> = LazyLock::new(|| {
     )
 });
 
+pub static LIST_ALL_ORDERS_QUERY: LazyLock<String> = LazyLock::new(|| {
+    format!(
+        "SELECT {ORDER_DETAILS_COLUMNS} \
+         FROM orders o \
+         JOIN users u ON o.customer_id = u.id \
+         JOIN items i ON o.item_id = i.id \
+         LEFT JOIN users v ON i.vendor_id = v.id \
+         ORDER BY o.created_at DESC"
+    )
+});
+
+pub static LIST_CUSTOMER_ORDERS_QUERY: LazyLock<String> = LazyLock::new(|| {
+    format!(
+        "SELECT {ORDER_DETAILS_COLUMNS} \
+         FROM orders o \
+         JOIN users u ON o.customer_id = u.id \
+         JOIN items i ON o.item_id = i.id \
+         LEFT JOIN users v ON i.vendor_id = v.id \
+         WHERE o.customer_id = $1 \
+         ORDER BY o.created_at DESC"
+    )
+});
+
+pub static LIST_VENDOR_ORDERS_QUERY: LazyLock<String> = LazyLock::new(|| {
+    format!(
+        "SELECT {ORDER_DETAILS_COLUMNS} \
+         FROM orders o \
+         JOIN users u ON o.customer_id = u.id \
+         JOIN items i ON o.item_id = i.id \
+         LEFT JOIN users v ON i.vendor_id = v.id \
+         WHERE i.vendor_id = $1 \
+         ORDER BY o.created_at DESC"
+    )
+});
+
 pub static PRODUCT_UPDATE_QUERY: LazyLock<String> = LazyLock::new(|| {
     format!(
         "UPDATE items 
