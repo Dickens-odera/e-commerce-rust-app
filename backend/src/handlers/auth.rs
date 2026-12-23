@@ -2,14 +2,14 @@ use axum::{extract::State, http::StatusCode, Json};
 use sqlx::AssertSqlSafe;
 
 use crate::auth::{AuthUser, create_token, hash_password, verify_password};
-use crate::error::{require, AppError, AppResult};
+use crate::error::{require, AppError, AppResult, AppJson};
 use crate::state::AppState;
 use crate::models::{User, LoginIput, LoginResponse, UserWithHash, NameUpdateInput, ChangePasswordInput};
 use crate::constants::{USER_COLUMNS};
 
 pub async fn login(
     State(state): State<AppState>,
-    Json(payload): Json<LoginIput>
+    AppJson(payload): AppJson<LoginIput>
 ) -> AppResult<Json<LoginResponse>>{
     let email = payload.email.trim().to_lowercase();
 
@@ -51,7 +51,7 @@ pub async fn me(
 pub async fn update_name(
     State(state): State<AppState>,
     user: AuthUser,
-    Json(payload): Json<NameUpdateInput>
+    AppJson(payload): AppJson<NameUpdateInput>
 )-> AppResult<Json<User>>{
     require(&payload.name, "Name")?;
 
@@ -70,7 +70,7 @@ pub async fn update_name(
 pub async fn change_password(
     State(state): State<AppState>,
     user: AuthUser,
-    Json(input): Json<ChangePasswordInput>
+    AppJson(input): AppJson<ChangePasswordInput>
 ) -> AppResult<StatusCode>{
     if input.new_password.len() < 8 {
         return Err(AppError::BadRequest("New password must be at least 8 characters".into()));

@@ -5,7 +5,7 @@ use axum::{
     http::StatusCode
 };
 use crate::auth::AuthUser;
-use crate::error::{AppError, AppResult, require};
+use crate::error::{AppError, AppResult, AppJson, require};
 use deadpool_redis::redis::{pipe, AsyncCommands};
 use deadpool_redis::{Pool as RedisPool};
 
@@ -16,7 +16,7 @@ use crate::constants::{ITEM_COLUMNS, IN_STOCK, CACHE_TTL_SEC, PRODUCT_UPDATE_QUE
 pub async fn create_item(
     State(state): State<AppState>,
     user: AuthUser,
-    Json(payload): Json<ItemRequestInput>
+    AppJson(payload): AppJson<ItemRequestInput>
 ) -> AppResult<(StatusCode, Json<Item>)>{
     user.require_admin_or_vendor()?;
 
@@ -150,7 +150,7 @@ pub async fn update_item(
     State(state): State<AppState>,
     Path(id): Path<i64>,
     user: AuthUser,
-    Json(payload): Json<ItemUpdateRequest>
+    AppJson(payload): AppJson<ItemUpdateRequest>
 ) -> AppResult<StatusCode>{
     //if all fields are missing or blank
     if payload.has_no_updates() {

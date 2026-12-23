@@ -8,7 +8,7 @@ use axum::{
 use serde::Serialize;
 
 #[derive(Debug, Serialize)]
-pub struct ApiResponse<T: Serialize> {
+pub struct ApiResponse<T> {
     pub status: &'static str,
     pub code: u16,
     pub message: String,
@@ -16,8 +16,15 @@ pub struct ApiResponse<T: Serialize> {
     pub data: Option<T>,
 }
 
-impl<T: Serialize> ApiResponse<T> {
-    /// Returns a `200 OK` `ApiResponse` with a custom message and payload.
+impl<T: Serialize> IntoResponse for ApiResponse<T> {
+    fn into_response(self) -> Response {
+        let http_status = StatusCode::from_u16(self.code).unwrap_or(StatusCode::OK);
+        (http_status, Json(self)).into_response()
+    }
+}
+
+impl<T> ApiResponse<T> {
+    /// Returns a `200 OK` `ApiResponse<T>` with a custom message and payload.
     pub fn ok(message: impl Into<String>, data: T) -> Self {
         Self {
             status: "success",
@@ -27,7 +34,7 @@ impl<T: Serialize> ApiResponse<T> {
         }
     }
 
-    /// Returns a `201 Created` `ApiResponse` with a custom message and payload.
+    /// Returns a `201 Created` `ApiResponse<T>` with a custom message and payload.
     pub fn created(message: impl Into<String>, data: T) -> Self {
         Self {
             status: "success",
@@ -37,7 +44,7 @@ impl<T: Serialize> ApiResponse<T> {
         }
     }
 
-    /// Returns an `ApiResponse` with any custom HTTP status code and message.
+    /// Returns an `ApiResponse<T>` with any custom HTTP status code and message.
     pub fn with_status(status: StatusCode, message: impl Into<String>, data: T) -> Self {
         Self {
             status: "success",
@@ -48,37 +55,15 @@ impl<T: Serialize> ApiResponse<T> {
     }
 }
 
-impl<T: Serialize> IntoResponse for ApiResponse<T> {
-    fn into_response(self) -> Response {
-        let http_status = StatusCode::from_u16(self.code).unwrap_or(StatusCode::OK);
-        (http_status, Json(self)).into_response()
-    }
-}
-
-/// Drop-in replacement for `axum::Json<T>` when you want default `200 OK`
-/// and `"Request successful"` without specifying a custom message.
-#[derive(Debug)]
-pub struct ApiJson<T>(pub T);
-
-impl<T: Serialize> IntoResponse for ApiJson<T> {
-    fn into_response(self) -> Response {
-        ApiResponse::ok("Request successful", self.0).into_response()
-    }
-}
-
-/// For endpoints with no payload (e.g. `DELETE /orders/{id}`), omitting `data`.
-#[derive(Debug)]
-pub struct ApiMessage(pub StatusCode, pub &'static str);
-
-impl IntoResponse for ApiMessage {
-    fn into_response(self) -> Response {
-        ApiResponse::<()> {
+/// Helper for endpoints with no payload (e.g., `DELETE /orders/{id}`), returning `AppResult<ApiResponse<()>>`.
+impl ApiResponse<()> {
+    pub fn empty(status: StatusCode, message: impl Into<String>) -> Self {
+        Self {
             status: "success",
-            code: self.0.as_u16(),
-            message: self.1.to_string(),
+            code: status.as_u16(),
+            message: message.into(),
             data: None,
         }
-        .into_response()
     }
 }
 
@@ -89,7 +74,7 @@ mod test {
     use serde_json::Value;
 
     #[tokio::test]
-    async fn api_response_ok_sets_custom_message() {
+    async fn api_response_ok_formats_envelope() {
         let response = ApiResponse::ok("Orders retrieved successfully", vec![1, 2]).into_response();
         assert_eq!(response.status(), StatusCode::OK);
 
@@ -117,8 +102,8 @@ mod test {
     }
 
     #[tokio::test]
-    async fn api_message_omits_data_field() {
-        let response = ApiMessage(StatusCode::OK, "Order deleted").into_response();
+    async fn api_response_empty_omits_data_field() {
+        let response = ApiResponse::empty(StatusCode::OK, "Order deleted").into_response();
         assert_eq!(response.status(), StatusCode::OK);
 
         let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();

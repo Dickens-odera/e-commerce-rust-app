@@ -6,12 +6,12 @@ use axum::{
 };
 use deadpool_redis::redis::{pipe, AsyncCommands};
 
-use crate::{error::{AppError, AppResult, require}};
+use crate::{error::{AppError, AppResult, AppJson, require}};
 use crate::auth::{AuthUser};
 use crate::state::AppState;
 use crate::models::{Order, OrderRequest, OrderDetails, Item};
 use crate::helpers::{sync_order_cache};
-use crate::response::{ApiJson, ApiResponse};
+use crate::response::{ApiResponse};
 
 use crate::constants::{
     CACHE_TTL_SEC, 
@@ -60,7 +60,7 @@ pub async fn list_orders(
 pub async fn create_order(
     State(state): State<AppState>,
     user: AuthUser,
-    Json(payload): Json<OrderRequest>,
+    AppJson(payload): AppJson<OrderRequest>,
 ) -> AppResult<(StatusCode, Json<OrderDetails>)> {
     require(&payload.item_id.to_string(), "Item ID")?;
 
@@ -112,13 +112,13 @@ pub async fn get_order_by_id(
     State(state): State<AppState>,
     Path(id): Path<i64>,
     _user: AuthUser,
-) -> AppResult<Json<OrderDetails>>{
+) -> AppResult<ApiResponse<OrderDetails>>{
     let cached_key: String = format!("orders:{}", id);
 
     if let Ok(mut conn) = state.redis.get().await {
         if let Ok(Some(cached_json)) = conn.get::<_, Option<String>>(&cached_key).await{
             if let Ok(order) = serde_json::from_str::<OrderDetails>(&cached_json){
-                return Ok(Json(order))
+                return Ok(ApiResponse::ok("Order detail retrieved successfully", order));
             }
         }
     }
@@ -135,7 +135,7 @@ pub async fn get_order_by_id(
         }
     }
     
-    Ok(Json(order))
+    Ok(ApiResponse::ok("Order detail retrieved successfully", order))
 }
 
 //ensure that the order exists

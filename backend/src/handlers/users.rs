@@ -7,7 +7,7 @@ use axum::{
 use sqlx::AssertSqlSafe;
 
 use crate::auth::{hash_password, AuthUser};
-use crate::error::{one_of, require, AppError, AppResult};
+use crate::error::{one_of, require, AppError, AppResult, AppJson};
 use crate::state::AppState;
 use crate::models::{User, NewUser};
 use crate::constants::{USER_COLUMNS};
@@ -31,7 +31,7 @@ pub async fn list(
 pub async fn create(
     State(state): State<AppState>,
     user: AuthUser,
-    Json(input): Json<NewUser>
+    AppJson(input): AppJson<NewUser>
 )-> AppResult<(StatusCode, Json<User>)>{
     user.require_admin()?;
 
