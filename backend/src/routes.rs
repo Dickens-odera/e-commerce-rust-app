@@ -1,56 +1,84 @@
-use axum::{routing::{get, post, patch}, Router};
+use axum::{
+    http::{
+        header::{AUTHORIZATION, CONTENT_TYPE},
+        HeaderValue, Method,
+    },
+    routing::{get, patch, post},
+    Router,
+};
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
 
 use crate::handlers::auth;
 use crate::handlers::health;
-use crate::handlers::users;
 use crate::handlers::items;
 use crate::handlers::orders;
+use crate::handlers::users;
 
 use crate::state::AppState;
 
 pub const API_VERSION: &str = "v1";
 
 pub fn router(state: AppState) -> Router {
+    let cors = CorsLayer::new()
+        .allow_origin([state
+            .frontend_url
+            .parse::<HeaderValue>()
+            .expect("Invalid FRONTEND_URL")])
+        .allow_methods([
+            Method::GET,
+            Method::POST,
+            Method::PUT,
+            Method::PATCH,
+            Method::DELETE,
+        ])
+        .allow_headers([AUTHORIZATION, CONTENT_TYPE])
+        .allow_credentials(true);
+
     let api = Router::new()
-        //API Health
+        // API Health
         .route("/health", get(health::health))
-        //Auth
+        // Auth & Session Management
         .route("/auth/login", post(auth::login))
+        .route("/auth/refresh", post(auth::refresh))
+        .route("/auth/logout", post(auth::logout))
         .route("/auth/me", get(auth::me).put(auth::update_name))
-
-        //Account Setup
+        .route("/auth/password", patch(auth::change_password))
+        // Account Setup
         .route("/auth/register", post(auth::register_with_auto_login))
-
-        //Users
+        // Users
         .route("/users", get(users::list).post(users::create))
-
-        //remove A User with their ID
-        .route("/users/{id}", get(users::user_detail).delete(users::delete)) 
-        
-        //Items(Products)
-        .route("/products", get(items::list_items)
-            .post(items::create_item))
-        .route("/products/{id}", get(items::get_item_by_id)
-            .delete(items::delete_item)
-            .patch(items::update_item)
+        // Remove a User with their ID
+        .route("/users/{id}", get(users::user_detail).delete(users::delete))
+        // Items (Products)
+        .route(
+            "/products",
+            get(items::list_items).post(items::create_item),
         )
-        
-        //product orders
+        .route(
+            "/products/{id}",
+            get(items::get_item_by_id)
+                .delete(items::delete_item)
+                .patch(items::update_item),
+        )
+        // Product Orders
         .route("/orders", get(orders::list_orders).post(orders::create_order))
-        .route("/orders/{id}", get(orders::get_order_by_id)
-            .delete(orders::delete_order)
-            .patch(orders::update_order))
-            
+        .route(
+            "/orders/{id}",
+            get(orders::get_order_by_id)
+                .delete(orders::delete_order)
+                .patch(orders::update_order),
+        )
         .route("/orders/{id}/accept", patch(orders::accept_order))
         .route("/orders/{id}/complete", patch(orders::complete_order))
-        .route("/orders/{id}/dispute/initiate", patch(orders::initiate_order_dispute))
-        .route("/orders/{id}/cancel", patch(orders::cancel_order))
-        ;
+        .route(
+            "/orders/{id}/dispute/initiate",
+            patch(orders::initiate_order_dispute),
+        )
+        .route("/orders/{id}/cancel", patch(orders::cancel_order));
 
     Router::new()
-        .nest(&format!("/api/{API_VERSION}"), api) //every route must start with the /api prefix e.g /api/v1/health
-        .layer(CorsLayer::permissive())
+        .nest(&format!("/api/{API_VERSION}"), api) // every route must start with the /api prefix e.g /api/v1/health
+        .layer(cors)
         .layer(TraceLayer::new_for_http())
         .with_state(state)
 }

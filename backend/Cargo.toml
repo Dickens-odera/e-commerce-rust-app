@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 argon2 = { version = "0.6", features = ["getrandom"] }
 axum = "0.8.9"
+axum-extra = { version = "0.12.7", features = ["cookie"] }
 chrono = { version = "0.4", features = ["serde"] }
 deadpool-redis = "0.23.1"
 dotenvy = "0.15"
@@ -17,7 +18,7 @@ rust_decimal = { version = "1.43.0", features = ["serde-with-str"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11.3"
-sqlx = { version = "0.9", features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres", "chrono", "macros", "migrate", "rust_decimal"] }
+sqlx = { version = "0.9", features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres", "chrono", "macros", "migrate", "rust_decimal", "uuid"] }
 time = "0.3.55"
 tokio = { version = "1", features = ["full"] }
 tower-http = { version = "0.7.1", features = ["cors", "trace", "fs"] }
