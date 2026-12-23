@@ -1,12 +1,19 @@
 use axum::{extract::State, http::StatusCode};
 use sqlx::AssertSqlSafe;
+use deadpool_redis::redis::{AsyncCommands};
 
 use crate::auth::{AuthUser, create_token, hash_password, verify_password};
-use crate::error::{require, AppError, AppResult, AppJson};
+use crate::error::{require, AppError, AppResult, AppJson, ValidatedJson};
 use crate::response::{ApiResponse};
 use crate::state::AppState;
-use crate::models::{User, LoginIput, LoginResponse, UserWithHash, NameUpdateInput, ChangePasswordInput, UserSignUpRequest, EmailVerificationRequest};
-use crate::constants::{ROLE_CUSTOMER, USER_COLUMNS, USER_REGISTRATION_QUERY};
+
+use crate::models::{
+    User, LoginIput, LoginResponse, UserWithHash, 
+    NameUpdateInput, ChangePasswordInput, UserSignUpRequest, 
+    EmailVerificationRequest
+};
+
+use crate::constants::{CACHE_TTL_SEC, ROLE_CUSTOMER, USER_COLUMNS, USER_REGISTRATION_QUERY};
 
 pub async fn login(
     State(state): State<AppState>,
@@ -43,33 +50,32 @@ pub async fn login(
 
 pub async fn register_with_auto_login(
     State(state): State<AppState>,
-    AppJson(payload): AppJson<UserSignUpRequest>
+    ValidatedJson(payload): ValidatedJson<UserSignUpRequest>
 )-> AppResult<ApiResponse<LoginResponse>> {
-    require(&payload.name, "Name")?;
-    require(&payload.email, "Email")?;
-    require(&payload.password, "Passsword")?;
-    require(&payload.password_confirmation, "Password Confirmation")?;
-
-    if payload.password.trim().len() > 8 {
-        return Err(AppError::BadRequest("Password must be at least 8 characters".to_string()));
-    }
-
-    if payload.password.trim() != payload.password_confirmation.trim() {
-        return Err(AppError::BadRequest("Passwords do not match".to_string()));
-    }
-
     let user = sqlx::query_as::<_, User>(AssertSqlSafe(USER_REGISTRATION_QUERY.as_str()))
         .bind(&payload.name.trim())
         .bind(&payload.email.trim().to_lowercase())
-        .bind(payload.phone.trim())
+        .bind(&payload.phone.trim())
         .bind(hash_password(&payload.password_confirmation)?)
         .fetch_one(&state.db)
         .await?;
     
     let token: String = create_token(user.id, ROLE_CUSTOMER, &state.jwt_secret)?;
 
-    Ok(ApiResponse::created("Account created successfully", LoginResponse { token, user }))
+    // Invalidate stale users cache + create this user's cache in a single redis pipeline
+    if let Ok(mut conn) = state.redis.get().await {
+        let mut p = redis::pipe();
+        p.del("users:all").ignore();
 
+        if let Ok(json_str) = serde_json::to_string(&user) {
+            let user_cache_key = format!("users:{}", user.id);
+            p.set_ex(&user_cache_key, json_str, CACHE_TTL_SEC).ignore();
+        }
+
+        let _ = p.query_async::<()>(&mut *conn).await;
+    }
+
+    Ok(ApiResponse::created("Account created successfully", LoginResponse { token, user }))
 }
 
 pub async fn register_with_email_verification(

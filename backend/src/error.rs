@@ -7,7 +7,8 @@ use axum::{
     Json,
 };
 use serde::{de::DeserializeOwned, Serialize};
-use serde_json::{json, Value};
+use serde_json::{json, Value, Map};
+use validator::{Validate, ValidationErrors};
 
 #[derive(Debug, Serialize)]
 pub enum AppError {
@@ -42,6 +43,26 @@ where
             Ok(Json(value)) => Ok(AppJson(value)),
             Err(rejection) => Err(AppError::from(rejection)),
         }
+    }
+}
+
+pub struct ValidatedJson<T>(pub T);
+
+impl<S, T> FromRequest<S> for ValidatedJson<T>
+where
+    T: DeserializeOwned + Validate,
+    S: Send + Sync,
+{
+    type Rejection = AppError;
+
+    async fn from_request(req: Request, state: &S) -> Result<Self, Self::Rejection> {
+        let Json(value) = Json::<T>::from_request(req, state)
+            .await
+            .map_err(map_json_rejection)?;
+
+        value.validate().map_err(map_validation_errors)?;
+
+        Ok(ValidatedJson(value))
     }
 }
 
@@ -181,6 +202,52 @@ pub fn require(value: &str, field: &str) -> AppResult<()> {
     } else {
         Ok(())
     }
+}
+
+fn map_validation_errors(errors: ValidationErrors) -> AppError {
+    let mut details = Map::new();
+
+    for (field, field_errors) in errors.field_errors() {
+        if let Some(first_err) = field_errors.first() {
+            let msg = first_err
+                .message
+                .as_ref()
+                .map(|m| m.to_string())
+                .unwrap_or_else(|| format!("Invalid value for {field}"));
+
+            details.insert(field.to_string(), Value::String(msg));
+        }
+    }
+
+    AppError::ValidationError {
+        message: "Validation failed".to_string(),
+        details: Value::Object(details),
+    }
+}
+
+fn map_json_rejection(rejection: JsonRejection) -> AppError {
+    if let JsonRejection::JsonDataError(err) = &rejection {
+        let text = err.body_text();
+
+        if let Some(after) = text.split("missing field `").nth(1) {
+            if let Some(field) = after.split('`').next() {
+                let mut chars = field.chars();
+                let label = match chars.next() {
+                    None => String::new(),
+                    Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+                };
+
+                return AppError::ValidationError {
+                    message: "Validation failed".to_string(),
+                    details: serde_json::json!({
+                        field: format!("{label} is required")
+                    }),
+                };
+            }
+        }
+    }
+
+    AppError::BadRequest("Invalid JSON payload".to_string())
 }
 
 #[cfg(test)]

@@ -1,6 +1,7 @@
 use serde::{Serialize, Deserialize};
 use chrono::{DateTime, Utc};
 use sqlx::{postgres::PgRow, FromRow, Row};
+use validator::{Validate, ValidationError};
 
 #[derive(Debug, Serialize, Deserialize, sqlx::FromRow)]
 pub struct Item{
@@ -74,13 +75,30 @@ pub struct User {
     pub created_at: DateTime<Utc>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default, Deserialize, Validate)]
+#[serde(default)]
 pub struct UserSignUpRequest {
+    #[validate(custom(function = "validate_not_blank", message = "Name is required"))]
     pub name: String,
+
+    #[validate(email(message = "Invalid email format"))]
     pub email: String,
+
+    #[validate(custom(function = "validate_not_blank", message = "Phone is required"))]
     pub phone: String,
+
+    #[validate(length(min = 8, message = "Password must be at least 8 characters"))]
     pub password: String,
-    pub password_confirmation: String
+
+    #[validate(must_match(other = "password", message = "Passwords do not match"))]
+    pub password_confirmation: String,
+}
+
+fn validate_not_blank(value: &str) -> Result<(), ValidationError> {
+    if value.trim().is_empty() {
+        return Err(ValidationError::new("blank"));
+    }
+    Ok(())
 }
 
 #[derive(Debug, Deserialize)]
