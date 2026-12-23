@@ -2,22 +2,34 @@
 
 use std::env;
 
-pub struct Config{
+pub struct Config {
     pub database_url: String,
     pub jwt_secret: String,
     pub port: u16,
     pub admin_name: String,
     pub admin_email: String,
     pub admin_password: String,
-    pub static_dir: Option<String>
+    pub static_dir: Option<String>,
+    pub is_prod: bool,
+    pub frontend_url: String,
 }
 
-impl Config{
-    pub fn from_env() -> Self{
-        Self{
+impl Config {
+    pub fn from_env() -> Self {
+        let jwt_secret = required("JWT_SECRET");
+        assert!(
+            jwt_secret.len() >= 32,
+            "JWT_SECRET must be at least 32 characters long"
+        );
+
+        let is_prod = env::var("APP_ENV")
+            .map(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "prod" | "production"))
+            .unwrap_or(false);
+
+        Self {
             database_url: required("DATABASE_URL"),
 
-            jwt_secret: required("JWT_SECRET"),
+            jwt_secret,
 
             port: env::var("PORT")
                 .ok()
@@ -33,11 +45,18 @@ impl Config{
 
             static_dir: env::var("STATIC_DIR")
                 .ok()
-                .filter(|d| !d.is_empty())
-            }
+                .filter(|d| !d.is_empty()),
+
+            is_prod,
+
+            frontend_url: env::var("FRONTEND_URL")
+                .ok()
+                .filter(|u| !u.trim().is_empty())
+                .unwrap_or_else(|| "http://localhost:3000".into()),
+        }
     }
 }
 
-fn required(name: &str) -> String{
+fn required(name: &str) -> String {
     env::var(name).unwrap_or_else(|_| panic!("{} is required", name))
-}   
+}

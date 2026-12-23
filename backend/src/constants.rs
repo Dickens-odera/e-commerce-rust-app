@@ -16,6 +16,10 @@ pub const ROLE_ADMIN: &str = "admin";
 pub const ROLE_CUSTOMER: &str = "customer";
 pub const ROLE_VENDOR: &str = "vendor";
 
+pub const ACCESS_TOKEN_MINUTES: i64 = 15;
+pub const REFRESH_TOKEN_DAYS: i64 = 14;
+pub const REFRESH_COOKIE_NAME: &str = "refresh_token";
+
 pub const CACHE_TTL_SEC: u64 = 300; //5 Minutes
 pub const TOKEN_LIFETIME_HOURS: i64 = 24; // 1 day
 

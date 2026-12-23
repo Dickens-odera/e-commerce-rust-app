@@ -14,7 +14,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::{config::Config, state::AppState};
 use crate::error::{AppError, AppResult};
-use crate::constants::TOKEN_LIFETIME_HOURS;
+
+use crate::constants::{TOKEN_LIFETIME_HOURS, ACCESS_TOKEN_MINUTES, REFRESH_TOKEN_DAYS, REFRESH_COOKIE_NAME};
+
 
 //turns a real password into a hashed value that is safe to store in db
 pub fn hash_password(password: &str) -> AppResult<String>{
@@ -38,15 +40,23 @@ struct Claims {
     sub: i64,
     role: String, //admin, customer or vendor
     exp: usize, //expiry
+    token_version: i32,
 }
 
 //make a signed ticket for a user
-pub fn create_token(user_id: i64, role: &str, secret: &str) -> AppResult<String>{
-    let expires = Utc::now() + Duration::hours(TOKEN_LIFETIME_HOURS);
+pub fn create_access_token(
+    user_id: i64, 
+    role: &str, 
+    token_version: i32,
+    secret: &str
+) -> AppResult<String>{
+    //let expires = Utc::now() + Duration::hours(TOKEN_LIFETIME_HOURS);
+    let expires = Utc::now() + Duration::minutes(ACCESS_TOKEN_MINUTES);
 
     let claims: Claims = Claims {
         sub: user_id,
         role: role.to_string(),
+        token_version,
         exp: expires.timestamp() as usize,
     };
 

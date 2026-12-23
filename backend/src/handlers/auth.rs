@@ -2,7 +2,7 @@ use axum::{extract::State, http::StatusCode};
 use sqlx::AssertSqlSafe;
 use deadpool_redis::redis::{AsyncCommands};
 
-use crate::auth::{AuthUser, create_token, hash_password, verify_password};
+use crate::auth::{AuthUser, create_access_token, hash_password, verify_password};
 use crate::error::{require, AppError, AppResult, AppJson, ValidatedJson};
 use crate::response::{ApiResponse};
 use crate::state::AppState;
@@ -36,7 +36,7 @@ pub async fn login(
     };
 
     //create an authentication token for this user
-    let token: String = create_token(found.id, &found.role, &state.jwt_secret)?;
+    let token: String = create_access_token(found.id, &found.role, &state.jwt_secret)?;
 
     //load their public details
     let user = find_user(&state, found.id).await?;
@@ -67,7 +67,7 @@ pub async fn register_with_auto_login(
         .fetch_one(&state.db)
         .await?;
     
-    let token: String = create_token(user.id, ROLE_CUSTOMER, &state.jwt_secret)?;
+    let token: String = create_access_token(user.id, ROLE_CUSTOMER, &state.jwt_secret)?;
 
     // Invalidate stale users cache + create this user's cache in a single redis pipeline
     if let Ok(mut conn) = state.redis.get().await {

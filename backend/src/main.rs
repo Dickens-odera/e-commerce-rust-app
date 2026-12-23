@@ -50,10 +50,12 @@ async fn main(){
     tracing::info!("Database is ready");
 
     //App State for the entire API
-    let state:AppState = AppState {
+    let state = AppState {
         db,
         jwt_secret: config.jwt_secret.clone(),
-        redis
+        redis,
+        is_prod: config.is_prod,
+        frontend_url: config.frontend_url.clone(),
     };
 
     //Router
