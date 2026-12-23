@@ -61,7 +61,7 @@ pub async fn create_order(
     State(state): State<AppState>,
     user: AuthUser,
     AppJson(payload): AppJson<OrderRequest>,
-) -> AppResult<(StatusCode, Json<OrderDetails>)> {
+) -> AppResult<ApiResponse<OrderDetails>> {
     require(&payload.item_id.to_string(), "Item ID")?;
 
     // Attempt atomic stock decrement + order creation in one round-trip
@@ -105,7 +105,7 @@ pub async fn create_order(
         let _: Result<(), _> = p.query_async(&mut *conn).await;
     }
 
-    Ok((StatusCode::CREATED, Json(new_order)))
+    Ok(ApiResponse::created("Order created successfully", new_order))
 }
 
 pub async fn get_order_by_id(
@@ -155,7 +155,7 @@ pub async fn cancel_order(
     State(state): State<AppState>,
     user: AuthUser,
     Path(id): Path<i64>,
-) -> AppResult<(StatusCode, Json<OrderDetails>)> {
+) -> AppResult<ApiResponse<OrderDetails>> {
     let existing_order = sqlx::query_as::<_, OrderDetails>(AssertSqlSafe(GET_ORDER_BY_ID_QUERY.as_str()))
         .bind(id)
         .fetch_optional(&state.db)
@@ -188,22 +188,23 @@ pub async fn cancel_order(
 
     sync_order_cache(&state.redis, &cancelled_order).await;
 
-    Ok((StatusCode::OK, Json(cancelled_order)))
+    Ok(ApiResponse::ok("Order cancelled successfully", cancelled_order))
 }
 
 pub async fn delete_order(
     State(state): State<AppState>,
     _user: AuthUser,
     Path(id): Path<i64>
-) -> AppResult<StatusCode>{
-    todo!()
+) -> AppResult<ApiResponse<()>>{
+    Ok(ApiResponse::empty(StatusCode::OK, "Order deleted successfully"))
+    //todo!()
 }
 
 pub async fn update_order(
     State(state): State<AppState>,
     _user: AuthUser,
     Path(id): Path<i64>
-) -> AppResult<Json<Order>>{
+) -> AppResult<ApiResponse<OrderDetails>>{
     todo!()
 }
 
@@ -211,7 +212,7 @@ pub async fn accept_order(
     State(state): State<AppState>,
     user: AuthUser,
     Path(id): Path<i64>
-)-> AppResult<StatusCode>{
+)-> AppResult<ApiResponse<()>>{
     todo!()
 }
 
@@ -219,7 +220,7 @@ pub async fn initiate_order_dispute(
     State(state): State<AppState>,
     user: AuthUser,
     Path(id): Path<i64>
-) -> AppResult<(StatusCode, Json<OrderDetails>)>{
+) -> AppResult<ApiResponse<OrderDetails>>{
     todo!()
 }
 
@@ -227,6 +228,6 @@ pub async fn complete_order(
     State(state): State<AppState>,
     user: AuthUser,
     Path(id): Path<i64>
-) -> AppResult<StatusCode>{
+) -> AppResult<ApiResponse<()>>{
     todo!()
 }

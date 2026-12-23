@@ -124,7 +124,7 @@ impl IntoResponse for AppError {
 
         let body = json!({
             "status": "error",
-            "code": http_status.as_u16(),
+            "status_code": http_status.as_u16(),
             "message": message,
             "details": details
         });
@@ -201,7 +201,7 @@ mod test {
         let body: Value = serde_json::from_slice(&body_bytes).unwrap();
 
         assert_eq!(body["status"], "error");
-        assert_eq!(body["code"], 404);
+        assert_eq!(body["status_code"], 404);
         assert_eq!(body["message"], "Order not found");
         assert_eq!(body["details"]["error_code"], "NOT_FOUND");
     }
@@ -230,7 +230,7 @@ mod test {
         let body: Value = serde_json::from_slice(&body_bytes).unwrap();
 
         assert_eq!(body["status"], "error");
-        assert_eq!(body["code"], 400);
+        assert_eq!(body["status_code"], 400);
         assert_eq!(body["message"], "Malformed JSON syntax in request body");
         assert_eq!(body["details"]["error_code"], "BAD_REQUEST");
     }
