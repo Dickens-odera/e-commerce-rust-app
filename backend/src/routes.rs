@@ -19,6 +19,9 @@ pub fn router(state: AppState) -> Router {
         .route("/auth/login", post(auth::login))
         .route("/auth/me", get(auth::me).put(auth::update_name))
 
+        //Account Setup
+        .route("/auth/register", post(auth::register_with_auto_login))
+
         //Users
         .route("/users", get(users::list).post(users::create))
 

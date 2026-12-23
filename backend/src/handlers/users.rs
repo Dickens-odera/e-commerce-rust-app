@@ -45,7 +45,7 @@ pub async fn create(
 
     let new_user = sqlx::query_as::<_,User>(AssertSqlSafe(format!(
         "INSERT INTO users (name, email, phone, password_hash, role) \
-        VALUES($1, $2, $3, $4)
+        VALUES($1, $2, $3, $4, $5)
         RETURNING {USER_COLUMNS}
         "
     )))

@@ -5,8 +5,8 @@ use crate::auth::{AuthUser, create_token, hash_password, verify_password};
 use crate::error::{require, AppError, AppResult, AppJson};
 use crate::response::{ApiResponse};
 use crate::state::AppState;
-use crate::models::{User, LoginIput, LoginResponse, UserWithHash, NameUpdateInput, ChangePasswordInput};
-use crate::constants::{USER_COLUMNS};
+use crate::models::{User, LoginIput, LoginResponse, UserWithHash, NameUpdateInput, ChangePasswordInput, UserSignUpRequest, EmailVerificationRequest};
+use crate::constants::{ROLE_CUSTOMER, USER_COLUMNS, USER_REGISTRATION_QUERY};
 
 pub async fn login(
     State(state): State<AppState>,
@@ -40,6 +40,55 @@ pub async fn login(
     ))
 
 }
+
+pub async fn register_with_auto_login(
+    State(state): State<AppState>,
+    AppJson(payload): AppJson<UserSignUpRequest>
+)-> AppResult<ApiResponse<LoginResponse>> {
+    require(&payload.name, "Name")?;
+    require(&payload.email, "Email")?;
+    require(&payload.password, "Passsword")?;
+    require(&payload.password_confirmation, "Password Confirmation")?;
+
+    if payload.password.trim().len() > 8 {
+        return Err(AppError::BadRequest("Password must be at least 8 characters".to_string()));
+    }
+
+    if payload.password.trim() != payload.password_confirmation.trim() {
+        return Err(AppError::BadRequest("Passwords do not match".to_string()));
+    }
+
+    let user = sqlx::query_as::<_, User>(AssertSqlSafe(USER_REGISTRATION_QUERY.as_str()))
+        .bind(&payload.name.trim())
+        .bind(&payload.email.trim().to_lowercase())
+        .bind(payload.phone.trim())
+        .bind(hash_password(&payload.password_confirmation)?)
+        .fetch_one(&state.db)
+        .await?;
+    
+    let token: String = create_token(user.id, ROLE_CUSTOMER, &state.jwt_secret)?;
+
+    Ok(ApiResponse::created("Account created successfully", LoginResponse { token, user }))
+
+}
+
+pub async fn register_with_email_verification(
+        State(state): State<AppState>,
+    AppJson(payload): AppJson<UserSignUpRequest>
+) -> AppResult<ApiResponse<User>>{
+    //email verification before sign in
+    //do not return the token here, leave that to login only after email verification
+    todo!()
+}
+
+pub async fn send_email_verification_request(
+    State(state): State<AppState>,
+    AppJson(payload): AppJson<EmailVerificationRequest>
+) -> AppResult<ApiResponse<()>>{
+    todo!()
+}
+
+pub async fn verify_email() {}
 
 pub async fn me(
     State(state): State<AppState>,

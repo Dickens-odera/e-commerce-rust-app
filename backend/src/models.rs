@@ -74,6 +74,20 @@ pub struct User {
     pub created_at: DateTime<Utc>,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct UserSignUpRequest {
+    pub name: String,
+    pub email: String,
+    pub phone: String,
+    pub password: String,
+    pub password_confirmation: String
+}
+
+#[derive(Debug, Deserialize)]
+pub struct EmailVerificationRequest{
+    pub email: String
+}
+
 #[derive(Deserialize)]
 pub struct NewUser{
     pub name: String, 

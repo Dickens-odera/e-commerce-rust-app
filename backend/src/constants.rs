@@ -149,3 +149,12 @@ pub static CANCEL_ORDER_QUERY: LazyLock<String> = LazyLock::new(|| {
         LEFT JOIN users v ON i.vendor_id = v.id"
     )
 });
+
+pub static USER_REGISTRATION_QUERY: LazyLock<String> = LazyLock::new(|| {
+    format!(
+        "INSERT INTO users (name, email, phone, password_hash) \
+        VALUES($1, $2, $3, $4)
+        RETURNING {USER_COLUMNS}
+        "
+    )
+});
