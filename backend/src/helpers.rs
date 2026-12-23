@@ -47,7 +47,10 @@ pub async fn sync_order_cache(
     }
 }
 
-pub fn ensure_can_view_order(user: &AuthUser, order: &OrderDetails) -> AppResult<()> {
+pub fn ensure_can_view_order(
+    user: &AuthUser, 
+    order: &OrderDetails
+) -> AppResult<()> {
     let is_admin = user.role == "admin";
     let is_customer = order.customer.id == user.user_id;
     let is_vendor = order

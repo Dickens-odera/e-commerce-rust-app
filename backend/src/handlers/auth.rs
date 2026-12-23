@@ -48,6 +48,13 @@ pub async fn login(
 
 }
 
+pub async fn logout(
+    State(state): State<AppState>,
+    user: AuthUser,
+) -> AppResult<ApiResponse<()>>{
+    todo!()
+}
+
 pub async fn register_with_auto_login(
     State(state): State<AppState>,
     ValidatedJson(payload): ValidatedJson<UserSignUpRequest>
@@ -112,7 +119,7 @@ pub async fn update_name(
     require(&payload.name, "Name")?;
 
     let updated = sqlx::query_as::<_, User>(AssertSqlSafe(format!(
-        "UPDATE users SET name = $1 WHERE is = $2 RETURNING {USER_COLUMNS}"
+        "UPDATE users SET name = $1 WHERE id = $2 RETURNING {USER_COLUMNS}"
     )))
         .bind(payload.name.trim())
         .bind(user.user_id)
