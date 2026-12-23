@@ -1,23 +1,25 @@
 use sqlx::AssertSqlSafe;
 use axum::{
     extract::{Path, State},
-    Json,
     http::StatusCode
 };
-use crate::auth::AuthUser;
 use crate::error::{AppError, AppResult, AppJson, require};
+use crate::response::{ApiResponse};
+
 use deadpool_redis::redis::{pipe, AsyncCommands};
 use deadpool_redis::{Pool as RedisPool};
 
+use crate::auth::AuthUser;
 use crate::state::AppState;
 use crate::models::{Item, ItemRequestInput, ItemUpdateRequest};
+
 use crate::constants::{ITEM_COLUMNS, IN_STOCK, CACHE_TTL_SEC, PRODUCT_UPDATE_QUERY};
 
 pub async fn create_item(
     State(state): State<AppState>,
     user: AuthUser,
     AppJson(payload): AppJson<ItemRequestInput>
-) -> AppResult<(StatusCode, Json<Item>)>{
+) -> AppResult<ApiResponse<Item>>{
     user.require_admin_or_vendor()?;
 
     require(&payload.title, "Title")?;
@@ -55,20 +57,20 @@ pub async fn create_item(
     //delete the cached products list key "items::all" so that we don't get stale data on next call
     invalidate_products_cache(&state.redis, None).await;
 
-    Ok((StatusCode::CREATED, Json(item)))
+    Ok(ApiResponse::created("Product created successfully", item))
 }
 
 pub async fn list_items(
     State(state): State<AppState>,
     _user: AuthUser,
-)-> AppResult<Json<Vec<Item>>>{
+)-> AppResult<ApiResponse<Vec<Item>>>{
     let cache_key: String = format!("items:all");
 
     //cache-aside approach
     if let Ok(mut conn) = state.redis.get().await{
         if let Ok(Some(cached_json)) = conn.get::<_, Option<String>>(&cache_key).await{
             if let Ok(items) = serde_json::from_str::<Vec<Item>>(&cached_json){
-                return Ok(Json(items))
+                return Ok(ApiResponse::ok("Products list retrieved successfully", items))
             }
         }
     }
@@ -86,14 +88,14 @@ pub async fn list_items(
         }
     }
 
-    Ok(Json(items))
+    Ok(ApiResponse::ok("Products list retrieved successfully", items))
 }
 
 pub async fn get_item_by_id(
     State(state): State<AppState>,
     user: AuthUser,
     Path(id): Path<i64>
-) -> AppResult<Json<Item>>{
+) -> AppResult<ApiResponse<Item>>{
     user.require_self_or_admin(user.user_id)?;
     let cache_key: String = format!("item:{}", id);
     
@@ -101,7 +103,7 @@ pub async fn get_item_by_id(
     if let Ok(mut conn) = state.redis.get().await {
         if let Ok(Some(cached_json)) = conn.get::<_, Option<String>>(&cache_key).await {
             if let Ok(item) = serde_json::from_str::<Item>(&cached_json){
-                return Ok(Json(item))
+                return Ok(ApiResponse::ok("Product detail retrived successfully", item))
             }
         }
     }
@@ -121,14 +123,14 @@ pub async fn get_item_by_id(
         }
     }
 
-    Ok(Json(item))
+    Ok(ApiResponse::ok("Product detail retrived successfully", item))
 }
 
 pub async fn delete_item(
     State(state): State<AppState>,
     user: AuthUser,
     Path(id): Path<i64>
-) -> AppResult<StatusCode> {
+) -> AppResult<ApiResponse<()>> {
     //TODO check that an item(product) cannot be deleted if it has a pending order
     user.require_self_or_admin(user.user_id)?;
 
@@ -143,7 +145,7 @@ pub async fn delete_item(
 
     invalidate_products_cache(&state.redis, None).await;
 
-    Ok(StatusCode::NO_CONTENT)
+    Ok(ApiResponse::empty(StatusCode::OK, "Product deleted successfully"))
 }
 
 pub async fn update_item(
@@ -151,7 +153,7 @@ pub async fn update_item(
     Path(id): Path<i64>,
     user: AuthUser,
     AppJson(payload): AppJson<ItemUpdateRequest>
-) -> AppResult<StatusCode>{
+) -> AppResult<ApiResponse<()>>{
     //if all fields are missing or blank
     if payload.has_no_updates() {
         return Err(AppError::BadRequest("Missing fields for product update".to_string()));
@@ -188,7 +190,7 @@ pub async fn update_item(
         }
     }
 
-    Ok(StatusCode::OK)
+    Ok(ApiResponse::empty(StatusCode::OK, "Product updated successfully"))
 }
 
 pub async fn invalidate_products_cache(redis: &RedisPool, item_id: Option<i64>){

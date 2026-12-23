@@ -3,6 +3,7 @@ use sqlx::AssertSqlSafe;
 
 use crate::auth::{AuthUser, create_token, hash_password, verify_password};
 use crate::error::{require, AppError, AppResult, AppJson};
+use crate::response::{ApiResponse};
 use crate::state::AppState;
 use crate::models::{User, LoginIput, LoginResponse, UserWithHash, NameUpdateInput, ChangePasswordInput};
 use crate::constants::{USER_COLUMNS};
@@ -10,7 +11,7 @@ use crate::constants::{USER_COLUMNS};
 pub async fn login(
     State(state): State<AppState>,
     AppJson(payload): AppJson<LoginIput>
-) -> AppResult<Json<LoginResponse>>{
+) -> AppResult<ApiResponse<LoginResponse>>{
     let email = payload.email.trim().to_lowercase();
 
     let found = sqlx::query_as::<_, UserWithHash>(
@@ -19,7 +20,7 @@ pub async fn login(
     .fetch_optional(&state.db)
     .await?;
 
-    let found = match found{
+    let found: UserWithHash = match found{
         //user exists and password matches
         Some(existing_user) if verify_password(&payload.password, &existing_user.password_hash) => existing_user,
 
@@ -28,31 +29,31 @@ pub async fn login(
     };
 
     //create an authentication token for this user
-    let token = create_token(found.id, &found.role, &state.jwt_secret)?;
+    let token: String = create_token(found.id, &found.role, &state.jwt_secret)?;
 
     //load their public details
     let user = find_user(&state, found.id).await?;
 
-    Ok(Json(LoginResponse { 
-        token, 
-        user 
-    }))
+    Ok(ApiResponse::ok(
+        "Login successful",
+        LoginResponse { token, user },
+    ))
 
 }
 
 pub async fn me(
     State(state): State<AppState>,
     user: AuthUser
-)-> AppResult<Json<User>>{
-    //look up the signed-in user and get their details
-    Ok(Json(find_user(&state, user.user_id).await?))
+)-> AppResult<ApiResponse<User>>{
+    let current_user = find_user(&state, user.user_id).await?;
+    Ok(ApiResponse::ok("User profile retrieved successfully", current_user))
 }
 
 pub async fn update_name(
     State(state): State<AppState>,
     user: AuthUser,
     AppJson(payload): AppJson<NameUpdateInput>
-)-> AppResult<Json<User>>{
+)-> AppResult<ApiResponse<User>>{
     require(&payload.name, "Name")?;
 
     let updated = sqlx::query_as::<_, User>(AssertSqlSafe(format!(
@@ -63,7 +64,7 @@ pub async fn update_name(
         .fetch_one(&state.db)
         .await?;
 
-        Ok(Json(updated))
+        Ok(ApiResponse::ok("User profile name updated successfully", updated))
 
 }
 
@@ -71,7 +72,7 @@ pub async fn change_password(
     State(state): State<AppState>,
     user: AuthUser,
     AppJson(input): AppJson<ChangePasswordInput>
-) -> AppResult<StatusCode>{
+) -> AppResult<ApiResponse<()>>{
     if input.new_password.len() < 8 {
         return Err(AppError::BadRequest("New password must be at least 8 characters".into()));
     }
@@ -92,7 +93,7 @@ pub async fn change_password(
         .execute(&state.db)
         .await?;
 
-    Ok(StatusCode::NO_CONTENT)
+    Ok(ApiResponse::empty(StatusCode::OK, "Password changes successfully"))
 
 }
 

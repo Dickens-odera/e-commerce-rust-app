@@ -1,22 +1,22 @@
 use axum::{
     extract::{Path, State},
-    Json,
     http::StatusCode
 };
-
 use sqlx::AssertSqlSafe;
 
-use crate::auth::{hash_password, AuthUser};
 use crate::error::{one_of, require, AppError, AppResult, AppJson};
+use crate::response::{ApiResponse};
+
+use crate::auth::{hash_password, AuthUser};
 use crate::state::AppState;
 use crate::models::{User, NewUser};
+
 use crate::constants::{USER_COLUMNS};
 
-//GET /api/users
 pub async fn list(
     State(state) : State<AppState>,
     _user: AuthUser
-) -> AppResult<Json<Vec<User>>>{
+) -> AppResult<ApiResponse<Vec<User>>>{
     let users = sqlx::query_as::<_, User>(AssertSqlSafe(format!(   
         "SELECT {} FROM users ORDER BY created_at DESC",
         USER_COLUMNS
@@ -24,15 +24,14 @@ pub async fn list(
         .fetch_all(&state.db)
         .await?;
 
-    Ok(Json(users))
+    Ok(ApiResponse::ok("Users list retrieved successfully", users))
 }
 
-//POST /api/users - to create a new user (only admins can do this)
 pub async fn create(
     State(state): State<AppState>,
     user: AuthUser,
     AppJson(input): AppJson<NewUser>
-)-> AppResult<(StatusCode, Json<User>)>{
+)-> AppResult<ApiResponse<User>>{
     user.require_admin()?;
 
     require(&input.name, "Name")?;
@@ -44,7 +43,7 @@ pub async fn create(
         return Err(AppError::BadRequest("Password ,must be atleast 8 characters".to_string()))
     }
 
-    let created = sqlx::query_as::<_,User>(AssertSqlSafe(format!(
+    let new_user = sqlx::query_as::<_,User>(AssertSqlSafe(format!(
         "INSERT INTO users (name, email, phone, password_hash, role) \
         VALUES($1, $2, $3, $4)
         RETURNING {USER_COLUMNS}
@@ -58,16 +57,15 @@ pub async fn create(
         .fetch_one(&state.db)
         .await?;
 
-    Ok((StatusCode::CREATED, Json(created)))
+    Ok(ApiResponse::created("User created successfully", new_user))
 }
 
-//DELETE /api/users/{id}
 pub async fn delete(
     State(state): State<AppState>,
     user: AuthUser,
     Path(id): Path<i64>
-) -> AppResult<StatusCode>{
-    user.require_admin()?; //only admin can execute this
+) -> AppResult<ApiResponse<()>>{
+    user.require_admin()?;
 
     if id == user.user_id{
         return Err(AppError::BadRequest("Cannot delete self".to_string()))
@@ -82,15 +80,14 @@ pub async fn delete(
         return Err(AppError::NotFound("User".into()));
     }
 
-    Ok(StatusCode::NO_CONTENT)
+    Ok(ApiResponse::empty(StatusCode::OK, "User deleted successfully"))
 }
 
-//GET USER BY ID
 pub async fn user_detail(
     State(state): State<AppState>,
     authenticated_user: AuthUser,
     Path(id): Path<i64>
-) -> AppResult<Json<User>>{
+) -> AppResult<ApiResponse<User>>{
     authenticated_user.require_self_or_admin(authenticated_user.user_id)?;
     let user_detail = sqlx::query_as::<_, User>(AssertSqlSafe(format!(
         "SELECT {USER_COLUMNS} from users WHERE id = $1"
@@ -100,5 +97,5 @@ pub async fn user_detail(
         .await?
         .ok_or_else(|| AppError::NotFound("User"))?;
 
-    Ok(Json(user_detail))
+    Ok(ApiResponse::ok("User detail retrieved successfully", user_detail))
 }

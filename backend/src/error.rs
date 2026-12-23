@@ -159,16 +159,25 @@ pub fn one_of(value: &str, allowed: &[&str], field: &str) -> AppResult<()> {
     if allowed.contains(&value) {
         Ok(())
     } else {
-        Err(AppError::BadRequest(format!(
-            "{field} must be one of {}",
-            allowed.join(", ")
-        )))
+        let key = field.trim().to_lowercase().replace(' ', "_");
+        Err(AppError::ValidationError {
+            message: "Validation failed".to_string(),
+            details: json!({
+                key: format!("{field} must be one of: {}", allowed.join(", "))
+            }),
+        })
     }
 }
 
 pub fn require(value: &str, field: &str) -> AppResult<()> {
     if value.trim().is_empty() {
-        Err(AppError::BadRequest(format!("{field} is required")))
+        let key = field.to_lowercase();
+        Err(AppError::ValidationError {
+            message: "Validation failed".to_string(),
+            details: json!({
+                key: format!("{field} is required")
+            }),
+        })
     } else {
         Ok(())
     }

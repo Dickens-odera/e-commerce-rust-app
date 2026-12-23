@@ -8,6 +8,5 @@ pub mod auth;
 pub mod customers;
 //e-commerce items(products)
 pub mod items;
-
 //orders
 pub mod orders;
