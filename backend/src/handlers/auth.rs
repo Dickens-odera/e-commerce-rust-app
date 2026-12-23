@@ -1,4 +1,4 @@
-use axum::{extract::State, http::StatusCode, Json};
+use axum::{extract::State, http::StatusCode};
 use sqlx::AssertSqlSafe;
 
 use crate::auth::{AuthUser, create_token, hash_password, verify_password};

@@ -71,7 +71,7 @@ async fn main(){
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())
         .await
-        .expect("could not serve app");
+        .expect("Failed to start server");
 
 }
 

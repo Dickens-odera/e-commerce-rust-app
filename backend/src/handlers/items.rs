@@ -103,7 +103,7 @@ pub async fn get_item_by_id(
     if let Ok(mut conn) = state.redis.get().await {
         if let Ok(Some(cached_json)) = conn.get::<_, Option<String>>(&cache_key).await {
             if let Ok(item) = serde_json::from_str::<Item>(&cached_json){
-                return Ok(ApiResponse::ok("Product detail retrived successfully", item))
+                return Ok(ApiResponse::ok("Product detail retrieved successfully", item))
             }
         }
     }
@@ -123,7 +123,7 @@ pub async fn get_item_by_id(
         }
     }
 
-    Ok(ApiResponse::ok("Product detail retrived successfully", item))
+    Ok(ApiResponse::ok("Product detail retrieved successfully", item))
 }
 
 pub async fn delete_item(

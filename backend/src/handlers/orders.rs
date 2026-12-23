@@ -118,7 +118,7 @@ pub async fn get_order_by_id(
     if let Ok(mut conn) = state.redis.get().await {
         if let Ok(Some(cached_json)) = conn.get::<_, Option<String>>(&cached_key).await{
             if let Ok(order) = serde_json::from_str::<OrderDetails>(&cached_json){
-                return Ok(ApiResponse::ok("Order detail retrieved successfully", order));
+                return Ok(ApiResponse::ok("Order details retrieved successfully", order));
             }
         }
     }
@@ -135,7 +135,7 @@ pub async fn get_order_by_id(
         }
     }
     
-    Ok(ApiResponse::ok("Order detail retrieved successfully", order))
+    Ok(ApiResponse::ok("Order details retrieved successfully", order))
 }
 
 //ensure that the order exists
