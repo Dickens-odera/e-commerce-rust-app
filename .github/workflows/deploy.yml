@@ -80,7 +80,7 @@ jobs:
         run: cargo test --all
 
   deploy:
-    name: Deploy to Render
+    name: Sync Secrets & Deploy to Render
     needs: [test]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
