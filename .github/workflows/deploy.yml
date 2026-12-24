@@ -110,9 +110,11 @@ jobs:
               {key: "FRONTEND_URL", value: $furl}
             ]' > env_payload.json
 
+          RENDER_BASE="https://render.com"
+
           status_code=$(curl -s -o /dev/null -w "%{http_code}" \
-            -X PUT "https://render.com{RENDER_SERVICE_ID}/env-vars" \
-            -H "Authorization: Bearer ${RENDER_API_KEY}" \
+            -X PUT "$RENDER_BASE/env-vars" \
+            -H "Authorization: Bearer $RENDER_API_KEY" \
             -H "Content-Type: application/json" \
             -d @env_payload.json)
 
@@ -129,9 +131,11 @@ jobs:
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
           RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
         run: |
+          RENDER_BASE="https://render.com"
+
           status_code=$(curl -s -o /dev/null -w "%{http_code}" \
-            -X POST "https://render.com{RENDER_SERVICE_ID}/deploys" \
-            -H "Authorization: Bearer ${RENDER_API_KEY}" \
+            -X POST "$RENDER_BASE/deploys" \
+            -H "Authorization: Bearer $RENDER_API_KEY" \
             -H "Content-Type: application/json" \
             -d '{"clearCache": "do_not_clear"}')
 
