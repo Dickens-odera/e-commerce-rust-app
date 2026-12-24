@@ -12,6 +12,7 @@ pub struct ApiResponse<T> {
     pub status: &'static str,
     pub status_code: u16,
     pub message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub data: Option<T>,
 }
 
