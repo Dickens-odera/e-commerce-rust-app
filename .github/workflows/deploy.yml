@@ -96,37 +96,36 @@ jobs:
           ADMIN_PASSWORD: ${{ secrets.PROD_ADMIN_PASSWORD }}
           FRONTEND_URL: ${{ secrets.PROD_FRONTEND_URL }}
         run: |
-          jq -n \
-            --arg jwt "$JWT_SECRET" \
-            --arg aname "$ADMIN_NAME" \
-            --arg aemail "$ADMIN_EMAIL" \
-            --arg apass "$ADMIN_PASSWORD" \
-            --arg furl "$FRONTEND_URL" \
-            '[
-              {key: "JWT_SECRET", value: $jwt},
-              {key: "ADMIN_NAME", value: $aname},
-              {key: "ADMIN_EMAIL", value: $aemail},
-              {key: "ADMIN_PASSWORD", value: $apass},
-              {key: "FRONTEND_URL", value: $furl}
-            ]' > env_payload.json
-
           SUBDOMAIN="api"
           DOMAIN="render.com"
-          ENDPOINT="https://${SUBDOMAIN}.${DOMAIN}/v1/services/${RENDER_SERVICE_ID}/env-vars"
+          BASE_URL="https://${SUBDOMAIN}.${DOMAIN}/v1/services/${RENDER_SERVICE_ID}/env-vars"
 
-          status_code=$(curl -s -o /dev/null -w "%{http_code}" \
-            -X PUT "$ENDPOINT" \
-            -H "Authorization: Bearer ${RENDER_API_KEY}" \
-            -H "Content-Type: application/json" \
-            -d @env_payload.json)
+          sync_var() {
+            local key="$1"
+            local val="$2"
+            local payload
+            payload=$(jq -n --arg v "$val" '{value: $v}')
 
-          rm -f env_payload.json
+            status_code=$(curl -s -o /dev/null -w "%{http_code}" \
+              -X PUT "${BASE_URL}/${key}" \
+              -H "Authorization: Bearer ${RENDER_API_KEY}" \
+              -H "Content-Type: application/json" \
+              -d "$payload")
 
-          if [ "$status_code" -ne 200 ]; then
-            echo "Failed to sync Render env vars. HTTP Status: $status_code"
-            exit 1
-          fi
-          echo "Environment variables synced to Render!"
+            if [ "$status_code" -ne 200 ] && [ "$status_code" -ne 201 ]; then
+              echo "Failed to sync ${key}. HTTP Status: ${status_code}"
+              exit 1
+            fi
+            echo "Synced ${key}"
+          }
+
+          sync_var "APP_ENV" "production"
+          sync_var "RUST_LOG" "info"
+          sync_var "JWT_SECRET" "$JWT_SECRET"
+          sync_var "ADMIN_NAME" "$ADMIN_NAME"
+          sync_var "ADMIN_EMAIL" "$ADMIN_EMAIL"
+          sync_var "ADMIN_PASSWORD" "$ADMIN_PASSWORD"
+          sync_var "FRONTEND_URL" "$FRONTEND_URL"
 
       - name: Trigger Render Deploy
         env:
