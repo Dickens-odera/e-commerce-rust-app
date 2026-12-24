@@ -14,14 +14,13 @@ on:
 env:
   CARGO_TERM_COLOR: always
 
-defaults:
-  run:
-    working-directory: ./backend
-
 jobs:
   test:
     name: Lint & Test Backend
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./backend
 
     services:
       postgres:
@@ -81,7 +80,7 @@ jobs:
         run: cargo test --all
 
   deploy:
-    name: Sync Secrets & Deploy to Render
+    name: Deploy to Render
     needs: [test]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
