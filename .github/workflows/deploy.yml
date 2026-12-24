@@ -80,7 +80,7 @@ jobs:
         run: cargo test --all
 
   deploy:
-    name: Sync Secrets & Deploy to Render
+    name: Deploy to Render
     needs: [test]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
@@ -110,11 +110,13 @@ jobs:
               {key: "FRONTEND_URL", value: $furl}
             ]' > env_payload.json
 
-          RENDER_BASE="https://render.com"
+          SUBDOMAIN="api"
+          DOMAIN="render.com"
+          ENDPOINT="https://${SUBDOMAIN}.${DOMAIN}/v1/services/${RENDER_SERVICE_ID}/env-vars"
 
           status_code=$(curl -s -o /dev/null -w "%{http_code}" \
-            -X PUT "$RENDER_BASE/env-vars" \
-            -H "Authorization: Bearer $RENDER_API_KEY" \
+            -X PUT "$ENDPOINT" \
+            -H "Authorization: Bearer ${RENDER_API_KEY}" \
             -H "Content-Type: application/json" \
             -d @env_payload.json)
 
@@ -131,11 +133,13 @@ jobs:
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
           RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
         run: |
-          RENDER_BASE="https://render.com"
+          SUBDOMAIN="api"
+          DOMAIN="render.com"
+          ENDPOINT="https://${SUBDOMAIN}.${DOMAIN}/v1/services/${RENDER_SERVICE_ID}/deploys"
 
           status_code=$(curl -s -o /dev/null -w "%{http_code}" \
-            -X POST "$RENDER_BASE/deploys" \
-            -H "Authorization: Bearer $RENDER_API_KEY" \
+            -X POST "$ENDPOINT" \
+            -H "Authorization: Bearer ${RENDER_API_KEY}" \
             -H "Content-Type: application/json" \
             -d '{"clearCache": "do_not_clear"}')
 
