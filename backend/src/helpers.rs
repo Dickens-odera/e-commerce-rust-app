@@ -1,15 +1,12 @@
-use deadpool_redis::{Pool as RedisPool};
+use deadpool_redis::Pool as RedisPool;
 
 use crate::auth::AuthUser;
 use crate::error::{AppError, AppResult};
 use crate::models::OrderDetails;
 
-use crate::constants::{CACHE_TTL_SEC};
+use crate::constants::CACHE_TTL_SEC;
 
-pub async fn sync_order_cache(
-    redis: &RedisPool,
-    order: &OrderDetails,
-) {
+pub async fn sync_order_cache(redis: &RedisPool, order: &OrderDetails) {
     match redis.get().await {
         Ok(mut conn) => {
             let order_cache_key = format!("orders:{}", order.id);
@@ -32,7 +29,11 @@ pub async fn sync_order_cache(
                     p.set_ex(&order_cache_key, json_str, CACHE_TTL_SEC).ignore();
                 }
                 Err(err) => {
-                    tracing::warn!("Failed to serialize order {} for cache: {:?}", order.id, err);
+                    tracing::warn!(
+                        "Failed to serialize order {} for cache: {:?}",
+                        order.id,
+                        err
+                    );
                     p.del(&order_cache_key).ignore();
                 }
             }
@@ -42,15 +43,16 @@ pub async fn sync_order_cache(
             }
         }
         Err(err) => {
-            tracing::error!("Failed to acquire Redis connection for order {}: {:?}", order.id, err);
+            tracing::error!(
+                "Failed to acquire Redis connection for order {}: {:?}",
+                order.id,
+                err
+            );
         }
     }
 }
 
-pub fn ensure_can_view_order(
-    user: &AuthUser, 
-    order: &OrderDetails
-) -> AppResult<()> {
+pub fn ensure_can_view_order(user: &AuthUser, order: &OrderDetails) -> AppResult<()> {
     let is_admin = user.role == "admin";
     let is_customer = order.customer.id == user.user_id;
     let is_vendor = order

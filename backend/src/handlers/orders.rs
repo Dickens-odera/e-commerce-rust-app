@@ -1,33 +1,23 @@
-use sqlx::AssertSqlSafe;
 use axum::{
     extract::{Path, State},
-    http::StatusCode
+    http::StatusCode,
 };
-use deadpool_redis::redis::{pipe, AsyncCommands};
+use deadpool_redis::redis::{AsyncCommands, pipe};
+use sqlx::AssertSqlSafe;
 
-use crate::response::{ApiResponse};
-use crate::{error::{AppError, AppResult, AppJson, require}};
+use crate::error::{AppError, AppJson, AppResult, require};
+use crate::response::ApiResponse;
 
-use crate::auth::{AuthUser};
+use crate::auth::AuthUser;
+use crate::helpers::{ensure_can_view_order, sync_order_cache};
+use crate::models::{Item, OrderDetails, OrderRequest};
 use crate::state::AppState;
-use crate::models::{OrderRequest, OrderDetails, Item};
-use crate::helpers::{sync_order_cache, ensure_can_view_order};
 
 use crate::constants::{
-    CACHE_TTL_SEC, 
-    GET_ORDER_BY_ID_QUERY, 
-    LIST_ORDERS_QUERY, 
-    LIST_ALL_ORDERS_QUERY,
-    LIST_CUSTOMER_ORDERS_QUERY,
-    LIST_VENDOR_ORDERS_QUERY,
-    NEW_ORDER_QUERY, 
-    PRODUCT_DETAIL_QUERY,
-    CANCEL_ORDER_QUERY,
+    CACHE_TTL_SEC, CANCEL_ORDER_QUERY, GET_ORDER_BY_ID_QUERY, LIST_ALL_ORDERS_QUERY,
+    LIST_CUSTOMER_ORDERS_QUERY, LIST_ORDERS_QUERY, LIST_VENDOR_ORDERS_QUERY, NEW_ORDER_QUERY,
+    ORDER_STATUS_CANCELLED, ORDER_STATUS_COMPLETED, ORDER_STATUS_DISPUTED, PRODUCT_DETAIL_QUERY,
     ROLE_ADMIN,
-
-    ORDER_STATUS_CANCELLED,
-    ORDER_STATUS_DISPUTED,
-    ORDER_STATUS_COMPLETED,
 };
 
 pub async fn list_orders(
@@ -118,7 +108,10 @@ pub async fn create_order(
     // Invalidate stale products cache + update orders cache in a single redis pipeline
     sync_order_cache(&state.redis, &new_order).await;
 
-    Ok(ApiResponse::created("Order created successfully", new_order))
+    Ok(ApiResponse::created(
+        "Order created successfully",
+        new_order,
+    ))
 }
 
 pub async fn get_order_by_id(
@@ -132,16 +125,20 @@ pub async fn get_order_by_id(
         if let Ok(Some(cached_json)) = conn.get::<_, Option<String>>(&cached_key).await {
             if let Ok(order) = serde_json::from_str::<OrderDetails>(&cached_json) {
                 ensure_can_view_order(&user, &order)?;
-                return Ok(ApiResponse::ok("Order details retrieved successfully", order));
+                return Ok(ApiResponse::ok(
+                    "Order details retrieved successfully",
+                    order,
+                ));
             }
         }
     }
 
-    let order: OrderDetails = sqlx::query_as::<_, OrderDetails>(AssertSqlSafe(GET_ORDER_BY_ID_QUERY.as_str()))
-        .bind(id)
-        .fetch_optional(&state.db)
-        .await?
-        .ok_or_else(|| AppError::NotFound("Order".into()))?;
+    let order: OrderDetails =
+        sqlx::query_as::<_, OrderDetails>(AssertSqlSafe(GET_ORDER_BY_ID_QUERY.as_str()))
+            .bind(id)
+            .fetch_optional(&state.db)
+            .await?
+            .ok_or_else(|| AppError::NotFound("Order".into()))?;
 
     // Cache the valid order before checking access so subsequent legitimate requests hit Redis
     if let Ok(mut conn) = state.redis.get().await {
@@ -152,7 +149,10 @@ pub async fn get_order_by_id(
 
     ensure_can_view_order(&user, &order)?;
 
-    Ok(ApiResponse::ok("Order details retrieved successfully", order))
+    Ok(ApiResponse::ok(
+        "Order details retrieved successfully",
+        order,
+    ))
 }
 
 //ensure that the order exists
@@ -161,11 +161,11 @@ pub async fn get_order_by_id(
 //check that this order was not marked as complete
 //update status to cancelled and return order details
 //invalidate all orders cache
-//override this order's cache 
+//override this order's cache
 //invalidate all items caches
 //invalidate item's cache
 //can we handle event streaming here with kafka and how do we turn it best into a microservice based architecture and ensure there is data parity?
-//what should happend when an order is cancelled?, send out emails?, notifications?, 
+//what should happend when an order is cancelled?, send out emails?, notifications?,
 //what if the customer had paid for this order and it ended up being accidentally cancelled before payment confirmation?
 //what if the vendor just created a fake item to scam clients and this ended up being a scam after payment?
 pub async fn cancel_order(
@@ -173,11 +173,12 @@ pub async fn cancel_order(
     user: AuthUser,
     Path(id): Path<i64>,
 ) -> AppResult<ApiResponse<OrderDetails>> {
-    let existing_order = sqlx::query_as::<_, OrderDetails>(AssertSqlSafe(GET_ORDER_BY_ID_QUERY.as_str()))
-        .bind(id)
-        .fetch_optional(&state.db)
-        .await?
-        .ok_or_else(|| AppError::NotFound("Order".into()))?;
+    let existing_order =
+        sqlx::query_as::<_, OrderDetails>(AssertSqlSafe(GET_ORDER_BY_ID_QUERY.as_str()))
+            .bind(id)
+            .fetch_optional(&state.db)
+            .await?
+            .ok_or_else(|| AppError::NotFound("Order".into()))?;
 
     let is_admin: bool = user.role == ROLE_ADMIN;
     let is_customer: bool = existing_order.customer.id == user.user_id;
@@ -188,63 +189,80 @@ pub async fn cancel_order(
     }
 
     match existing_order.status.as_str() {
-        ORDER_STATUS_DISPUTED => return Err(AppError::BadRequest("Cannot cancel a disputed order".into())),
-        ORDER_STATUS_COMPLETED => return Err(AppError::BadRequest("Cannot cancel a completed order".into())),
-        ORDER_STATUS_CANCELLED => return Err(AppError::BadRequest("Order is already cancelled".into())),
+        ORDER_STATUS_DISPUTED => {
+            return Err(AppError::BadRequest(
+                "Cannot cancel a disputed order".into(),
+            ));
+        }
+        ORDER_STATUS_COMPLETED => {
+            return Err(AppError::BadRequest(
+                "Cannot cancel a completed order".into(),
+            ));
+        }
+        ORDER_STATUS_CANCELLED => {
+            return Err(AppError::BadRequest("Order is already cancelled".into()));
+        }
         _ => {}
     }
 
     // Atomically update order status, restore item stock, and fetch full details
-    let cancelled_order = sqlx::query_as::<_, OrderDetails>(AssertSqlSafe(CANCEL_ORDER_QUERY.as_str()))
-        .bind(id)
-        .fetch_optional(&state.db)
-        .await?
-        .ok_or_else(|| {
-            AppError::BadRequest("Order could not be cancelled due to a status change".into())
-        })?;
+    let cancelled_order =
+        sqlx::query_as::<_, OrderDetails>(AssertSqlSafe(CANCEL_ORDER_QUERY.as_str()))
+            .bind(id)
+            .fetch_optional(&state.db)
+            .await?
+            .ok_or_else(|| {
+                AppError::BadRequest("Order could not be cancelled due to a status change".into())
+            })?;
 
     sync_order_cache(&state.redis, &cancelled_order).await;
 
-    Ok(ApiResponse::ok("Order cancelled successfully", cancelled_order))
+    Ok(ApiResponse::ok(
+        "Order cancelled successfully",
+        cancelled_order,
+    ))
 }
 
 pub async fn delete_order(
     State(state): State<AppState>,
     _user: AuthUser,
-    Path(id): Path<i64>
-) -> AppResult<ApiResponse<()>>{
-    Ok(ApiResponse::empty(StatusCode::OK, "Order deleted successfully"))
+    Path(id): Path<i64>,
+) -> AppResult<ApiResponse<()>> {
+    Ok(ApiResponse::empty(
+        StatusCode::OK,
+        "Order deleted successfully",
+    ))
     //todo!()
 }
 
 pub async fn update_order(
     State(state): State<AppState>,
     _user: AuthUser,
-    Path(id): Path<i64>
-) -> AppResult<ApiResponse<OrderDetails>>{
+    Path(id): Path<i64>,
+) -> AppResult<ApiResponse<OrderDetails>> {
     todo!()
 }
 
 pub async fn accept_order(
     State(state): State<AppState>,
     user: AuthUser,
-    Path(id): Path<i64>
-)-> AppResult<ApiResponse<()>>{
+    Path(id): Path<i64>,
+) -> AppResult<ApiResponse<()>> {
     todo!()
 }
 
 pub async fn initiate_order_dispute(
     State(state): State<AppState>,
     user: AuthUser,
-    Path(id): Path<i64>
-) -> AppResult<ApiResponse<OrderDetails>>{
+    Path(id): Path<i64>,
+) -> AppResult<ApiResponse<OrderDetails>> {
     todo!()
 }
 
 pub async fn complete_order(
     State(state): State<AppState>,
     user: AuthUser,
-    Path(id): Path<i64>
-) -> AppResult<ApiResponse<()>>{
+    Path(id): Path<i64>,
+) -> AppResult<ApiResponse<()>> {
     todo!()
 }

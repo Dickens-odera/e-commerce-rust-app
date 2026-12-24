@@ -1,8 +1,9 @@
+use jsonwebtoken::Algorithm;
 use std::sync::LazyLock;
-use jsonwebtoken::{Algorithm};
 
 pub const USER_COLUMNS: &str = "id, name, email, role, phone, created_at";
-pub const ITEM_COLUMNS: &str = "id, vendor_id, title, description, price, availability, created_at, updated_at, quantity";
+pub const ITEM_COLUMNS: &str =
+    "id, vendor_id, title, description, price, availability, created_at, updated_at, quantity";
 pub const PRODUCT_ORDER_COLUMNS: &str = "id, item_id, customer_id, status, created_at, updated_at";
 pub const IN_STOCK: &str = "In Stock";
 pub const OUT_OF_STOCK: &str = "Out of Stock";
@@ -152,21 +153,15 @@ pub static NEW_ORDER_QUERY: LazyLock<String> = LazyLock::new(|| {
     )
 });
 
-pub static ORDER_STATUS_UPDATE_QUERY: LazyLock<String> = LazyLock::new(||{
-    format!(
-        "UPDATE orders SET status = $1 WHERE id = $2 RETURNING {ORDER_DETAILS_COLUMNS}"
-    )
+pub static ORDER_STATUS_UPDATE_QUERY: LazyLock<String> = LazyLock::new(|| {
+    format!("UPDATE orders SET status = $1 WHERE id = $2 RETURNING {ORDER_DETAILS_COLUMNS}")
 });
 
-pub static PRODUCT_DETAIL_BY_OWNER_QUERY: LazyLock<String> = LazyLock::new(|| {
-    format!("SELECT {ITEM_COLUMNS} FROM items WHERE id = $1 AND vendor_id = $2")
-}); 
+pub static PRODUCT_DETAIL_BY_OWNER_QUERY: LazyLock<String> =
+    LazyLock::new(|| format!("SELECT {ITEM_COLUMNS} FROM items WHERE id = $1 AND vendor_id = $2"));
 
-pub static PRODUCT_DETAIL_QUERY: LazyLock<String> = LazyLock::new(|| {
-    format!(
-        "SELECT {ITEM_COLUMNS} FROM items WHERE id = $1"
-    )
-});
+pub static PRODUCT_DETAIL_QUERY: LazyLock<String> =
+    LazyLock::new(|| format!("SELECT {ITEM_COLUMNS} FROM items WHERE id = $1"));
 
 pub static CANCEL_ORDER_QUERY: LazyLock<String> = LazyLock::new(|| {
     format!(

@@ -1,25 +1,25 @@
-use sqlx::AssertSqlSafe;
+use crate::error::{AppError, AppJson, AppResult, require};
+use crate::response::ApiResponse;
 use axum::{
     extract::{Path, State},
-    http::StatusCode
+    http::StatusCode,
 };
-use crate::error::{AppError, AppResult, AppJson, require};
-use crate::response::{ApiResponse};
+use sqlx::AssertSqlSafe;
 
-use deadpool_redis::redis::{pipe, AsyncCommands};
-use deadpool_redis::{Pool as RedisPool};
+use deadpool_redis::Pool as RedisPool;
+use deadpool_redis::redis::{AsyncCommands, pipe};
 
 use crate::auth::AuthUser;
-use crate::state::AppState;
 use crate::models::{Item, ItemRequestInput, ItemUpdateRequest};
+use crate::state::AppState;
 
-use crate::constants::{ITEM_COLUMNS, IN_STOCK, CACHE_TTL_SEC, PRODUCT_UPDATE_QUERY};
+use crate::constants::{CACHE_TTL_SEC, IN_STOCK, ITEM_COLUMNS, PRODUCT_UPDATE_QUERY};
 
 pub async fn create_item(
     State(state): State<AppState>,
     user: AuthUser,
-    AppJson(payload): AppJson<ItemRequestInput>
-) -> AppResult<ApiResponse<Item>>{
+    AppJson(payload): AppJson<ItemRequestInput>,
+) -> AppResult<ApiResponse<Item>> {
     user.require_admin_or_vendor()?;
 
     require(&payload.title, "Title")?;
@@ -30,27 +30,27 @@ pub async fn create_item(
     //return a union linking item to vendor or the admin user the item(product) belongs to
     //create a redis cache for the new item created with TTL
 
-    let item: Item = sqlx::query_as::<_, Item>(AssertSqlSafe(
-        format!(
-            "INSERT INTO items(vendor_id, title, description, price, availability, quantity) \
+    let item: Item = sqlx::query_as::<_, Item>(AssertSqlSafe(format!(
+        "INSERT INTO items(vendor_id, title, description, price, availability, quantity) \
             VALUES($1, $2, $3, $4, $5, $6)
             RETURNING {ITEM_COLUMNS}"
-        )
-    ))
-        .bind(&user.user_id)
-        .bind(&payload.title)
-        .bind(&payload.description)
-        .bind(&payload.price)
-        .bind(IN_STOCK)
-        .bind(&payload.quantity)
-        .fetch_one(&state.db)
-        .await?;
+    )))
+    .bind(&user.user_id)
+    .bind(&payload.title)
+    .bind(&payload.description)
+    .bind(&payload.price)
+    .bind(IN_STOCK)
+    .bind(&payload.quantity)
+    .fetch_one(&state.db)
+    .await?;
 
     //cache this item to redis for 5 minutes
     let cache_key = format!("item:{}", item.id);
-    if let Ok(mut conn) = state.redis.get().await{
+    if let Ok(mut conn) = state.redis.get().await {
         if let Ok(serialized_item) = serde_json::to_string(&item) {
-            let _: Result<(), _> = conn.set_ex(&cache_key, serialized_item, CACHE_TTL_SEC).await;
+            let _: Result<(), _> = conn
+                .set_ex(&cache_key, serialized_item, CACHE_TTL_SEC)
+                .await;
         }
     }
 
@@ -63,14 +63,17 @@ pub async fn create_item(
 pub async fn list_items(
     State(state): State<AppState>,
     _user: AuthUser,
-)-> AppResult<ApiResponse<Vec<Item>>>{
+) -> AppResult<ApiResponse<Vec<Item>>> {
     let cache_key: String = format!("items:all");
 
     //cache-aside approach
-    if let Ok(mut conn) = state.redis.get().await{
-        if let Ok(Some(cached_json)) = conn.get::<_, Option<String>>(&cache_key).await{
-            if let Ok(items) = serde_json::from_str::<Vec<Item>>(&cached_json){
-                return Ok(ApiResponse::ok("Products list retrieved successfully", items))
+    if let Ok(mut conn) = state.redis.get().await {
+        if let Ok(Some(cached_json)) = conn.get::<_, Option<String>>(&cache_key).await {
+            if let Ok(items) = serde_json::from_str::<Vec<Item>>(&cached_json) {
+                return Ok(ApiResponse::ok(
+                    "Products list retrieved successfully",
+                    items,
+                ));
             }
         }
     }
@@ -79,31 +82,37 @@ pub async fn list_items(
         "SELECT {} FROM items ORDER BY created_at DESC",
         ITEM_COLUMNS
     )))
-        .fetch_all(&state.db)
-        .await?;
+    .fetch_all(&state.db)
+    .await?;
 
-    if let Ok(mut conn) = state.redis.get().await{
-        if let Ok(json_str) = serde_json::to_string(&items){
+    if let Ok(mut conn) = state.redis.get().await {
+        if let Ok(json_str) = serde_json::to_string(&items) {
             let _: Result<(), _> = conn.set_ex(cache_key, json_str, CACHE_TTL_SEC).await;
         }
     }
 
-    Ok(ApiResponse::ok("Products list retrieved successfully", items))
+    Ok(ApiResponse::ok(
+        "Products list retrieved successfully",
+        items,
+    ))
 }
 
 pub async fn get_item_by_id(
     State(state): State<AppState>,
     user: AuthUser,
-    Path(id): Path<i64>
-) -> AppResult<ApiResponse<Item>>{
+    Path(id): Path<i64>,
+) -> AppResult<ApiResponse<Item>> {
     user.require_self_or_admin(user.user_id)?;
     let cache_key: String = format!("item:{}", id);
-    
+
     //cache-aside approach, get the redis cache first if miss, get from postgres db
     if let Ok(mut conn) = state.redis.get().await {
         if let Ok(Some(cached_json)) = conn.get::<_, Option<String>>(&cache_key).await {
-            if let Ok(item) = serde_json::from_str::<Item>(&cached_json){
-                return Ok(ApiResponse::ok("Product detail retrieved successfully", item))
+            if let Ok(item) = serde_json::from_str::<Item>(&cached_json) {
+                return Ok(ApiResponse::ok(
+                    "Product detail retrieved successfully",
+                    item,
+                ));
             }
         }
     }
@@ -111,25 +120,28 @@ pub async fn get_item_by_id(
     let item = sqlx::query_as::<_, Item>(AssertSqlSafe(format!(
         "SELECT {ITEM_COLUMNS} FROM items WHERE id = $1"
     )))
-        .bind(id)
-        .fetch_optional(&state.db)
-        .await?
-        .ok_or_else(|| AppError::NotFound("Item".into()))?;
+    .bind(id)
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or_else(|| AppError::NotFound("Item".into()))?;
 
     //cache for future requests
     if let Ok(mut conn) = state.redis.get().await {
-        if let Ok(json_str) = serde_json::to_string(&item){
-            let _: Result<(),_> = conn.set_ex(&cache_key, json_str, CACHE_TTL_SEC).await;
+        if let Ok(json_str) = serde_json::to_string(&item) {
+            let _: Result<(), _> = conn.set_ex(&cache_key, json_str, CACHE_TTL_SEC).await;
         }
     }
 
-    Ok(ApiResponse::ok("Product detail retrieved successfully", item))
+    Ok(ApiResponse::ok(
+        "Product detail retrieved successfully",
+        item,
+    ))
 }
 
 pub async fn delete_item(
     State(state): State<AppState>,
     user: AuthUser,
-    Path(id): Path<i64>
+    Path(id): Path<i64>,
 ) -> AppResult<ApiResponse<()>> {
     //TODO check that an item(product) cannot be deleted if it has a pending order
     user.require_self_or_admin(user.user_id)?;
@@ -145,18 +157,23 @@ pub async fn delete_item(
 
     invalidate_products_cache(&state.redis, None).await;
 
-    Ok(ApiResponse::empty(StatusCode::OK, "Product deleted successfully"))
+    Ok(ApiResponse::empty(
+        StatusCode::OK,
+        "Product deleted successfully",
+    ))
 }
 
 pub async fn update_item(
     State(state): State<AppState>,
     Path(id): Path<i64>,
     user: AuthUser,
-    AppJson(payload): AppJson<ItemUpdateRequest>
-) -> AppResult<ApiResponse<()>>{
+    AppJson(payload): AppJson<ItemUpdateRequest>,
+) -> AppResult<ApiResponse<()>> {
     //if all fields are missing or blank
     if payload.has_no_updates() {
-        return Err(AppError::BadRequest("Missing fields for product update".to_string()));
+        return Err(AppError::BadRequest(
+            "Missing fields for product update".to_string(),
+        ));
     }
 
     // Initialized once on first call; reused as &'static str with zero per-request allocations
@@ -177,7 +194,7 @@ pub async fn update_item(
     };
 
     // Single redis connection + single network round-trip to invalidate list cache and update item cache
-    if let Ok(json_str) = serde_json::to_string(&product){
+    if let Ok(json_str) = serde_json::to_string(&product) {
         if let Ok(mut conn) = state.redis.get().await {
             let cache_key: String = format!("item:{}", id);
             let _: Result<(), _> = pipe()
@@ -190,18 +207,21 @@ pub async fn update_item(
         }
     }
 
-    Ok(ApiResponse::empty(StatusCode::OK, "Product updated successfully"))
+    Ok(ApiResponse::empty(
+        StatusCode::OK,
+        "Product updated successfully",
+    ))
 }
 
-pub async fn invalidate_products_cache(redis: &RedisPool, item_id: Option<i64>){
-    let Ok(mut conn) =  redis.get().await else {
+pub async fn invalidate_products_cache(redis: &RedisPool, item_id: Option<i64>) {
+    let Ok(mut conn) = redis.get().await else {
         return;
     };
 
     if let Some(id) = item_id {
         let item_key: String = format!("item:{id}");
         let _: Result<(), _> = conn.del(&["items:all", item_key.as_str()]).await;
-    }else {
-        let _: Result<(),_> = conn.del("items:all").await;
+    } else {
+        let _: Result<(), _> = conn.del("items:all").await;
     }
 }

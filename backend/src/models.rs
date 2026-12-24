@@ -1,10 +1,10 @@
-use serde::{Serialize, Deserialize};
 use chrono::{DateTime, Utc};
-use sqlx::{postgres::PgRow, FromRow, Row};
+use serde::{Deserialize, Serialize};
+use sqlx::{FromRow, Row, postgres::PgRow};
 use validator::{Validate, ValidationError};
 
 #[derive(Debug, Serialize, Deserialize, sqlx::FromRow)]
-pub struct Item{
+pub struct Item {
     pub id: i64,
     pub vendor_id: Option<i64>,
     pub title: String,
@@ -13,11 +13,11 @@ pub struct Item{
     pub availability: String,
     pub quantity: Option<i64>,
     pub created_at: DateTime<Utc>,
-    pub updated_at: Option<DateTime<Utc>>
+    pub updated_at: Option<DateTime<Utc>>,
 }
 
 #[derive(Debug, Deserialize)]
-pub struct ItemRequestInput{
+pub struct ItemRequestInput {
     pub title: String,
     pub description: String,
     pub price: f64, //make it String and convert later
@@ -26,7 +26,7 @@ pub struct ItemRequestInput{
 }
 
 #[derive(Debug, Deserialize)]
-pub struct ItemUpdateRequest{
+pub struct ItemUpdateRequest {
     pub title: Option<String>,
     pub description: Option<String>,
     pub price: Option<i64>,
@@ -34,11 +34,10 @@ pub struct ItemUpdateRequest{
     pub availability: Option<String>,
 }
 
-impl ItemUpdateRequest{
+impl ItemUpdateRequest {
     pub fn has_no_updates(&self) -> bool {
-        let is_blank = |opt: &Option<String>| {
-            opt.as_deref().map(str::trim).is_none_or(str::is_empty)
-        };
+        let is_blank =
+            |opt: &Option<String>| opt.as_deref().map(str::trim).is_none_or(str::is_empty);
 
         is_blank(&self.title)
             && is_blank(&self.description)
@@ -56,7 +55,7 @@ pub struct Order {
     pub item_id: i64,
     pub status: String,
     pub created_at: DateTime<Utc>,
-    pub updated_at: Option<DateTime<Utc>>
+    pub updated_at: Option<DateTime<Utc>>,
 }
 
 #[derive(Debug, Deserialize, sqlx::FromRow)]
@@ -102,13 +101,13 @@ fn validate_not_blank(value: &str) -> Result<(), ValidationError> {
 }
 
 #[derive(Debug, Deserialize)]
-pub struct EmailVerificationRequest{
-    pub email: String
+pub struct EmailVerificationRequest {
+    pub email: String,
 }
 
 #[derive(Deserialize)]
-pub struct NewUser{
-    pub name: String, 
+pub struct NewUser {
+    pub name: String,
     pub email: String,
     pub role: String,
     pub phone: String,
@@ -118,7 +117,7 @@ pub struct NewUser{
 //Auth
 //what the login form sends
 #[derive(Deserialize)]
-pub struct LoginIput{
+pub struct LoginIput {
     pub email: String,
     pub password: String,
 }
@@ -126,7 +125,7 @@ pub struct LoginIput{
 //Send as JSON
 #[derive(Serialize)]
 //what a successful login sends back
-pub struct LoginResponse{
+pub struct LoginResponse {
     pub token: String,
     //who the user is
     pub user: User,
@@ -140,15 +139,15 @@ pub struct UserWithHash {
     pub password_hash: String,
 }
 
-//Read from JSON    
+//Read from JSON
 #[derive(Deserialize)]
-pub struct ChangePasswordInput{
+pub struct ChangePasswordInput {
     pub current_password: String,
     pub new_password: String,
 }
 
 #[derive(Deserialize)]
-pub struct NameUpdateInput{
+pub struct NameUpdateInput {
     pub name: String,
 }
 
@@ -169,7 +168,7 @@ pub struct UserSummary {
     pub email: String,
     pub phone: String,
     pub created_at: DateTime<Utc>,
-    pub updated_at: Option<DateTime<Utc>>
+    pub updated_at: Option<DateTime<Utc>>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -211,7 +210,7 @@ impl<'r> FromRow<'r, PgRow> for OrderDetails {
                 email: row.try_get("customer_email")?,
                 phone: row.try_get("customer_phone")?,
                 created_at: row.try_get("customer_created_at")?,
-                updated_at: row.try_get("customer_updated_at")?
+                updated_at: row.try_get("customer_updated_at")?,
             },
             item: ItemSummary {
                 id: row.try_get("item_id")?,

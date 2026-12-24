@@ -1,13 +1,13 @@
 use argon2::{
-    password_hash::{phc::PasswordHash, PasswordHasher, PasswordVerifier},
     Argon2,
+    password_hash::{PasswordHasher, PasswordVerifier, phc::PasswordHash},
 };
 use axum::{extract::FromRequestParts, http::request::Parts};
 use axum_extra::extract::cookie::{Cookie, SameSite};
 use chrono::{Duration, Utc};
 use deadpool_redis::redis::AsyncCommands;
-use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation};
-use rand::{distr::Alphanumeric, Rng};
+use jsonwebtoken::{DecodingKey, EncodingKey, Header, Validation, decode, encode};
+use rand::{Rng, distr::Alphanumeric};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
@@ -18,12 +18,8 @@ use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 
 use crate::constants::{
-    CACHE_TTL_SEC, 
-    JWT_ALGORITHM, 
-    ACCESS_TOKEN_MINUTES, 
-    REFRESH_TOKEN_DAYS, 
-    REFRESH_COOKIE_NAME, 
-    AUTH_COOKIE_PATH
+    ACCESS_TOKEN_MINUTES, AUTH_COOKIE_PATH, CACHE_TTL_SEC, JWT_ALGORITHM, REFRESH_COOKIE_NAME,
+    REFRESH_TOKEN_DAYS,
 };
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -183,8 +179,8 @@ impl FromRequestParts<AppState> for AuthUser {
 
         let validation = Validation::new(JWT_ALGORITHM);
 
-        let data = decode::<Claims>(token, &key, &validation)
-            .map_err(|_| AppError::Unauthorized)?;
+        let data =
+            decode::<Claims>(token, &key, &validation).map_err(|_| AppError::Unauthorized)?;
 
         let current_token_version = get_current_token_version(state, data.claims.sub).await?;
         if data.claims.token_version != current_token_version {

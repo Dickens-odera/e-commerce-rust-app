@@ -1,16 +1,11 @@
-use axum::{extract::State, Json};
-use serde_json::{json, Value};
+use axum::{Json, extract::State};
+use serde_json::{Value, json};
 
 use crate::error::AppResult;
 use crate::state::AppState;
 
-pub async fn health(
-    State(state): State<AppState>
-) -> AppResult<Json<Value>>{
-
-    sqlx::query("SELECT 1")
-        .execute(&state.db)
-        .await?;
+pub async fn health(State(state): State<AppState>) -> AppResult<Json<Value>> {
+    sqlx::query("SELECT 1").execute(&state.db).await?;
 
     Ok(Json(json!({"status": "ok"})))
 }

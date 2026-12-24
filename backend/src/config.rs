@@ -23,7 +23,12 @@ impl Config {
         );
 
         let is_prod = env::var("APP_ENV")
-            .map(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "prod" | "production"))
+            .map(|v| {
+                matches!(
+                    v.trim().to_ascii_lowercase().as_str(),
+                    "prod" | "production"
+                )
+            })
             .unwrap_or(false);
 
         Self {
@@ -36,16 +41,13 @@ impl Config {
                 .and_then(|p| p.parse().ok())
                 .unwrap_or(8000),
 
-            admin_name: env::var("ADMIN_NAME")
-                .unwrap_or_else(|_| "Admin".into()),
+            admin_name: env::var("ADMIN_NAME").unwrap_or_else(|_| "Admin".into()),
 
             admin_email: required("ADMIN_EMAIL"),
 
             admin_password: required("ADMIN_PASSWORD"),
 
-            static_dir: env::var("STATIC_DIR")
-                .ok()
-                .filter(|d| !d.is_empty()),
+            static_dir: env::var("STATIC_DIR").ok().filter(|d| !d.is_empty()),
 
             is_prod,
 

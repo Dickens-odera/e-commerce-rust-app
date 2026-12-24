@@ -1,10 +1,10 @@
 use axum::{
+    Router,
     http::{
-        header::{AUTHORIZATION, CONTENT_TYPE},
         HeaderValue, Method,
+        header::{AUTHORIZATION, CONTENT_TYPE},
     },
     routing::{get, patch, post},
-    Router,
 };
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
 
@@ -37,37 +37,31 @@ pub fn router(state: AppState) -> Router {
     let api = Router::new()
         // API Health
         .route("/health", get(health::health))
-        
         // Auth & Session Management
         .route("/auth/login", post(auth::login))
         .route("/auth/refresh", post(auth::refresh))
         .route("/auth/logout", post(auth::logout))
         .route("/auth/me", get(auth::me).put(auth::update_name))
         .route("/auth/password", patch(auth::change_password))
-
         // Account Setup
         .route("/auth/register", post(auth::register_with_auto_login))
-
         // Users
         .route("/users", get(users::list).post(users::create))
-
         // Remove a User with their ID
         .route("/users/{id}", get(users::user_detail).delete(users::delete))
-
         // Items (Products)
-        .route(
-            "/products",
-            get(items::list_items).post(items::create_item),
-        )
+        .route("/products", get(items::list_items).post(items::create_item))
         .route(
             "/products/{id}",
             get(items::get_item_by_id)
                 .delete(items::delete_item)
                 .patch(items::update_item),
         )
-        
         // Product Orders
-        .route("/orders", get(orders::list_orders).post(orders::create_order))
+        .route(
+            "/orders",
+            get(orders::list_orders).post(orders::create_order),
+        )
         .route(
             "/orders/{id}",
             get(orders::get_order_by_id)

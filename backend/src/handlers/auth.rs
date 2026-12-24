@@ -5,15 +5,18 @@ use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::auth::{
-    build_refresh_cookie, clear_refresh_cookie, create_access_token, generate_refresh_token,
-    hash_password, hash_refresh_token, verify_password, AuthUser
+    AuthUser, build_refresh_cookie, clear_refresh_cookie, create_access_token,
+    generate_refresh_token, hash_password, hash_refresh_token, verify_password,
 };
 
-use crate::constants::{CACHE_TTL_SEC, ROLE_CUSTOMER, USER_COLUMNS, USER_REGISTRATION_QUERY, REFRESH_TOKEN_DAYS, REFRESH_COOKIE_NAME};
-use crate::error::{require, AppError, AppJson, AppResult, ValidatedJson};
+use crate::constants::{
+    CACHE_TTL_SEC, REFRESH_COOKIE_NAME, REFRESH_TOKEN_DAYS, ROLE_CUSTOMER, USER_COLUMNS,
+    USER_REGISTRATION_QUERY,
+};
+use crate::error::{AppError, AppJson, AppResult, ValidatedJson, require};
 use crate::models::{
-    ChangePasswordInput, EmailVerificationRequest, LoginIput, LoginResponse, NameUpdateInput,
-    User, UserSignUpRequest,
+    ChangePasswordInput, EmailVerificationRequest, LoginIput, LoginResponse, NameUpdateInput, User,
+    UserSignUpRequest,
 };
 use crate::response::ApiResponse;
 use crate::state::AppState;
@@ -50,12 +53,12 @@ async fn issue_session(
         "INSERT INTO refresh_tokens (user_id, family_id, token_hash, expires_at)
          VALUES ($1, $2, $3, $4)",
     )
-        .bind(user_id)
-        .bind(Uuid::new_v4())
-        .bind(&refresh_hash)
-        .bind(expires_at)
-        .execute(&state.db)
-        .await?;
+    .bind(user_id)
+    .bind(Uuid::new_v4())
+    .bind(&refresh_hash)
+    .bind(expires_at)
+    .execute(&state.db)
+    .await?;
 
     let jar = jar.add(build_refresh_cookie(raw_refresh, state.is_prod));
     Ok((jar, access_token))
@@ -71,9 +74,9 @@ pub async fn login(
     let found = sqlx::query_as::<_, AuthLookup>(
         "SELECT id, role, password_hash, token_version FROM users WHERE email = $1",
     )
-        .bind(&email)
-        .fetch_optional(&state.db)
-        .await?;
+    .bind(&email)
+    .fetch_optional(&state.db)
+    .await?;
 
     let found = match found {
         Some(existing_user) if verify_password(&payload.password, &existing_user.password_hash) => {
@@ -144,12 +147,12 @@ pub async fn refresh(
         "INSERT INTO refresh_tokens (user_id, family_id, token_hash, expires_at)
          VALUES ($1, $2, $3, $4)",
     )
-        .bind(record.user_id)
-        .bind(record.family_id)
-        .bind(&new_refresh_hash)
-        .bind(new_expires_at)
-        .execute(&mut *tx)
-        .await?;
+    .bind(record.user_id)
+    .bind(record.family_id)
+    .bind(&new_refresh_hash)
+    .bind(new_expires_at)
+    .execute(&mut *tx)
+    .await?;
 
     let (role, token_version): (String, i32) =
         sqlx::query_as("SELECT role, token_version FROM users WHERE id = $1")
@@ -222,7 +225,8 @@ pub async fn register_with_auto_login(
     if let Ok(mut conn) = state.redis.get().await {
         let mut p = redis::pipe();
         p.del("users:all").ignore();
-        p.set_ex(format!("user_ver:{}", user.id), 1_i32, CACHE_TTL_SEC).ignore();
+        p.set_ex(format!("user_ver:{}", user.id), 1_i32, CACHE_TTL_SEC)
+            .ignore();
 
         if let Ok(json_str) = serde_json::to_string(&user) {
             let user_cache_key = format!("users:{}", user.id);
@@ -234,7 +238,10 @@ pub async fn register_with_auto_login(
 
     Ok((
         jar,
-        ApiResponse::created("Account created successfully", LoginResponse { token, user }),
+        ApiResponse::created(
+            "Account created successfully",
+            LoginResponse { token, user },
+        ),
     ))
 }
 
@@ -254,10 +261,7 @@ pub async fn send_email_verification_request(
 
 pub async fn verify_email() {}
 
-pub async fn me(
-    State(state): State<AppState>,
-    user: AuthUser,
-) -> AppResult<ApiResponse<User>> {
+pub async fn me(State(state): State<AppState>, user: AuthUser) -> AppResult<ApiResponse<User>> {
     let current_user = find_user(&state, user.user_id).await?;
     Ok(ApiResponse::ok(
         "User profile retrieved successfully",

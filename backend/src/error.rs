@@ -1,22 +1,19 @@
 // One error type for the whole API
 
 use axum::{
-    extract::{rejection::JsonRejection, FromRequest, Request},
+    Json,
+    extract::{FromRequest, Request, rejection::JsonRejection},
     http::StatusCode,
     response::{IntoResponse, Response},
-    Json,
 };
-use serde::{de::DeserializeOwned, Serialize};
-use serde_json::{json, Value, Map};
+use serde::{Serialize, de::DeserializeOwned};
+use serde_json::{Map, Value, json};
 use validator::{Validate, ValidationErrors};
 
 #[derive(Debug, Serialize)]
 pub enum AppError {
     BadRequest(String),
-    ValidationError {
-        message: String,
-        details: Value,
-    },
+    ValidationError { message: String, details: Value },
     Unauthorized,
     Forbidden,
     NotFound(&'static str),
@@ -78,9 +75,7 @@ impl From<JsonRejection> for AppError {
             JsonRejection::MissingJsonContentType(_) => {
                 "Expected `Content-Type: application/json` header".to_string()
             }
-            JsonRejection::BytesRejection(_) => {
-                "Failed to read request body".to_string()
-            }
+            JsonRejection::BytesRejection(_) => "Failed to read request body".to_string(),
             _ => "Invalid JSON request".to_string(),
         };
 
@@ -91,12 +86,7 @@ impl From<JsonRejection> for AppError {
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
         let (http_status, error_code, message, field_details) = match self {
-            AppError::BadRequest(msg) => (
-                StatusCode::BAD_REQUEST,
-                "BAD_REQUEST",
-                msg,
-                Value::Null,
-            ),
+            AppError::BadRequest(msg) => (StatusCode::BAD_REQUEST, "BAD_REQUEST", msg, Value::Null),
             AppError::ValidationError { message, details } => (
                 StatusCode::UNPROCESSABLE_ENTITY,
                 "VALIDATION_ERROR",
@@ -109,12 +99,7 @@ impl IntoResponse for AppError {
                 format!("{resource} not found"),
                 Value::Null,
             ),
-            AppError::Conflict(msg) => (
-                StatusCode::CONFLICT,
-                "CONFLICT",
-                msg,
-                Value::Null,
-            ),
+            AppError::Conflict(msg) => (StatusCode::CONFLICT, "CONFLICT", msg, Value::Null),
             AppError::Forbidden => (
                 StatusCode::FORBIDDEN,
                 "FORBIDDEN",
@@ -253,7 +238,7 @@ fn map_json_rejection(rejection: JsonRejection) -> AppError {
 #[cfg(test)]
 mod test {
     use super::*;
-    use axum::body::{to_bytes, Body};
+    use axum::body::{Body, to_bytes};
     use serde::Deserialize;
 
     #[test]

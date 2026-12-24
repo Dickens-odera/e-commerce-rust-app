@@ -1,13 +1,13 @@
-mod config;
-mod error;
-mod state;
-mod handlers;
-mod routes;
 mod auth;
-mod models;
+mod config;
 mod constants;
+mod error;
+mod handlers;
 mod helpers;
+mod models;
 mod response;
+mod routes;
+mod state;
 
 use sqlx::postgres::PgPoolOptions;
 use tracing_subscriber::EnvFilter;
@@ -19,12 +19,13 @@ use deadpool_redis::{Config as RedisConfig, Runtime};
 use tokio::signal;
 
 #[tokio::main]
-async fn main(){
+async fn main() {
     dotenvy::dotenv().ok();
 
     tracing_subscriber::fmt()
-        .with_env_filter(EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| EnvFilter::new("info")))
+        .with_env_filter(
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
+        )
         .init();
 
     let config: Config = Config::from_env();
@@ -45,7 +46,9 @@ async fn main(){
         .await
         .expect("Failed to run migrations");
 
-    auth::create_app_admin(&db, &config).await.expect("Failed to create first admin");
+    auth::create_app_admin(&db, &config)
+        .await
+        .expect("Failed to create first admin");
 
     tracing::info!("Database is ready");
 
@@ -74,22 +77,21 @@ async fn main(){
         .with_graceful_shutdown(shutdown_signal())
         .await
         .expect("Failed to start server");
-
 }
 
-async fn shutdown_signal(){
-    let ctrl_c = async{
+async fn shutdown_signal() {
+    let ctrl_c = async {
         signal::ctrl_c()
-        .await
-        .expect("Failed to install Crtl+C handler");
+            .await
+            .expect("Failed to install Crtl+C handler");
     };
 
     #[cfg(unix)]
-    let terminate = async{
+    let terminate = async {
         signal::unix::signal(signal::unix::SignalKind::terminate())
-        .expect("Failed to instal signal handler")
-        .recv()
-        .await;
+            .expect("Failed to instal signal handler")
+            .recv()
+            .await;
     };
 
     #[cfg(not(unix))]
