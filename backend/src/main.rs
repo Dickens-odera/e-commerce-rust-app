@@ -59,7 +59,7 @@ async fn main() {
         jwt_secret: config.jwt_secret.clone(),
         redis,
         is_prod: config.is_prod,
-        frontend_url: config.frontend_url.clone()
+        frontend_url: config.frontend_url.clone(),
     };
 
     //Router
