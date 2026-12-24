@@ -147,4 +147,4 @@ jobs:
             echo "Failed to trigger Render deploy. HTTP Status: $status_code"
             exit 1
           fi
-          echo "Render deployment triggered successfully!"
+          echo "Render deployment triggered successfully"
