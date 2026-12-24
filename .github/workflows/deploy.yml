@@ -1,0 +1,143 @@
+name: Backend CI/CD
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/deploy.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "backend/**"
+
+env:
+  CARGO_TERM_COLOR: always
+
+defaults:
+  run:
+    working-directory: ./backend
+
+jobs:
+  test:
+    name: Lint & Test Backend
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: test_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "./backend -> target"
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run Clippy
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Run Tests
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/test_db
+          REDIS_URL: redis://localhost:6379
+          APP_ENV: test
+          JWT_SECRET: ${{ secrets.TEST_JWT_SECRET || 'ci-fallback-jwt-secret-must-be-at-least-32-chars!' }}
+          ADMIN_NAME: ${{ secrets.TEST_ADMIN_NAME || 'Test Admin' }}
+          ADMIN_EMAIL: ${{ secrets.TEST_ADMIN_EMAIL || 'admin@example.com' }}
+          ADMIN_PASSWORD: ${{ secrets.TEST_ADMIN_PASSWORD || 'testpassword123' }}
+          FRONTEND_URL: ${{ secrets.TEST_FRONTEND_URL || 'http://localhost:3000' }}
+        run: cargo test --all
+
+  deploy:
+    name: Sync Secrets & Deploy to Render
+    needs: [test]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Sync GitHub Secrets to Render Service
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
+          JWT_SECRET: ${{ secrets.PROD_JWT_SECRET }}
+          ADMIN_NAME: ${{ secrets.PROD_ADMIN_NAME }}
+          ADMIN_EMAIL: ${{ secrets.PROD_ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.PROD_ADMIN_PASSWORD }}
+          FRONTEND_URL: ${{ secrets.PROD_FRONTEND_URL }}
+        run: |
+          jq -n \
+            --arg jwt "$JWT_SECRET" \
+            --arg aname "$ADMIN_NAME" \
+            --arg aemail "$ADMIN_EMAIL" \
+            --arg apass "$ADMIN_PASSWORD" \
+            --arg furl "$FRONTEND_URL" \
+            '[
+              {key: "JWT_SECRET", value: $jwt},
+              {key: "ADMIN_NAME", value: $aname},
+              {key: "ADMIN_EMAIL", value: $aemail},
+              {key: "ADMIN_PASSWORD", value: $apass},
+              {key: "FRONTEND_URL", value: $furl}
+            ]' > env_payload.json
+
+          status_code=$(curl -s -o /dev/null -w "%{http_code}" \
+            -X PUT "https://render.com{RENDER_SERVICE_ID}/env-vars" \
+            -H "Authorization: Bearer ${RENDER_API_KEY}" \
+            -H "Content-Type: application/json" \
+            -d @env_payload.json)
+
+          rm -f env_payload.json
+
+          if [ "$status_code" -ne 200 ]; then
+            echo "Failed to sync Render env vars. HTTP Status: $status_code"
+            exit 1
+          fi
+          echo "Environment variables synced to Render!"
+
+      - name: Trigger Render Deploy
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
+        run: |
+          status_code=$(curl -s -o /dev/null -w "%{http_code}" \
+            -X POST "https://render.com{RENDER_SERVICE_ID}/deploys" \
+            -H "Authorization: Bearer ${RENDER_API_KEY}" \
+            -H "Content-Type: application/json" \
+            -d '{"clearCache": "do_not_clear"}')
+
+          if [ "$status_code" -ne 201 ] && [ "$status_code" -ne 200 ]; then
+            echo "Failed to trigger Render deploy. HTTP Status: $status_code"
+            exit 1
+          fi
+          echo "Render deployment triggered successfully!"

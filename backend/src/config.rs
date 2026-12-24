@@ -12,6 +12,7 @@ pub struct Config {
     pub static_dir: Option<String>,
     pub is_prod: bool,
     pub frontend_url: String,
+    pub redis_url: String,
 }
 
 impl Config {
@@ -50,6 +51,11 @@ impl Config {
             static_dir: env::var("STATIC_DIR").ok().filter(|d| !d.is_empty()),
 
             is_prod,
+
+            redis_url: env::var("REDIS_URL")
+                .ok()
+                .filter(|u| !u.trim().is_empty())
+                .unwrap_or_else(|| "redis://127.0.0.1:6379".into()),
 
             frontend_url: env::var("FRONTEND_URL")
                 .ok()

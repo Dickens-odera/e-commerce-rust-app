@@ -1,0 +1,52 @@
+services:
+  - type: web
+    name: e-commerce-backend
+    runtime: docker
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    plan: starter # Use 'free' for initial testing, 'starter' for production
+    region: frankfurt
+    healthCheckPath: /api/v1/health
+    autoDeploy: false # Controlled by GitHub Actions after tests pass
+    buildFilter:
+      paths:
+        - backend/**
+    envVars:
+      - key: RUST_LOG
+        value: info
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ecommerce-postgres
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: ecommerce-redis
+          property: connectionString
+      # Populated from GitHub Secrets during CI/CD:
+      - key: JWT_SECRET
+        sync: false
+      - key: ADMIN_NAME
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+
+  - type: redis
+    name: ecommerce-redis
+    plan: free
+    region: frankfurt
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: []
+
+databases:
+  - name: ecommerce-postgres
+    plan: free # Note: Free Render Postgres expires after 30 days; upgrade for production
+    region: frankfurt
+    databaseName: ecommerce_db
+    user: ecommerce_user
