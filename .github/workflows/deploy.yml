@@ -11,6 +11,11 @@ on:
     paths:
       - "backend/**"
 
+#triggers ci run only on latest commit if multiple pushes    
+concurrency: 
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   CARGO_TERM_COLOR: always
 
@@ -65,7 +70,12 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: Run Clippy
-        run: cargo clippy --all-targets -- -W warnings
+        run: cargo clippy --all-targets --all-features -- -W warnings
+
+      #check and deny unsecure crates, duplicate dependancies, licence issues and bad crates
+      - name: Cargo Deny
+        uses: taiki-e/install-action@cargo-deny
+        run: cargo deny check
 
       - name: Run Tests
         env:
