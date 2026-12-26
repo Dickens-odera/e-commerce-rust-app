@@ -1,6 +1,6 @@
-use time::{OffsetDateTime};
 use serde::{Deserialize, Serialize};
 use sqlx::{FromRow, Row, postgres::PgRow};
+use time::OffsetDateTime;
 use validator::{Validate, ValidationError};
 
 #[derive(Debug, Serialize, Deserialize, sqlx::FromRow)]

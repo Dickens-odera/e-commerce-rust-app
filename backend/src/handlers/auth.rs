@@ -1,8 +1,8 @@
 use axum::{extract::State, http::StatusCode};
 use axum_extra::extract::CookieJar;
 use sqlx::AssertSqlSafe;
+use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
-use time::{OffsetDateTime, Duration};
 
 use crate::auth::{
     AuthUser, build_refresh_cookie, clear_refresh_cookie, create_access_token,
