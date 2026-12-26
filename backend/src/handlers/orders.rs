@@ -2,23 +2,24 @@ use axum::{
     extract::{Path, State},
     http::StatusCode,
 };
-use deadpool_redis::redis::{AsyncCommands, pipe};
+use deadpool_redis::redis::AsyncCommands;
 use sqlx::AssertSqlSafe;
 
 use crate::error::{AppError, AppJson, AppResult, require};
 use crate::response::ApiResponse;
 
 use crate::auth::AuthUser;
-use crate::helpers::{ensure_can_view_order, sync_order_cache};
-use crate::models::{Item, OrderDetails, OrderRequest};
-use crate::state::AppState;
-
 use crate::constants::{
-    CACHE_TTL_SEC, CANCEL_ORDER_QUERY, GET_ORDER_BY_ID_QUERY, LIST_ALL_ORDERS_QUERY,
-    LIST_CUSTOMER_ORDERS_QUERY, LIST_ORDERS_QUERY, LIST_VENDOR_ORDERS_QUERY, NEW_ORDER_QUERY,
-    ORDER_STATUS_CANCELLED, ORDER_STATUS_COMPLETED, ORDER_STATUS_DISPUTED, PRODUCT_DETAIL_QUERY,
+    CACHE_TTL_SEC, ORDER_STATUS_CANCELLED, ORDER_STATUS_COMPLETED, ORDER_STATUS_DISPUTED,
     ROLE_ADMIN,
 };
+use crate::helpers::{ensure_can_view_order, sync_order_cache};
+use crate::models::{Item, OrderDetails, OrderRequest};
+use crate::queries::{
+    CANCEL_ORDER_QUERY, GET_ORDER_BY_ID_QUERY, LIST_ALL_ORDERS_QUERY, LIST_CUSTOMER_ORDERS_QUERY,
+    LIST_VENDOR_ORDERS_QUERY, NEW_ORDER_QUERY, PRODUCT_DETAIL_QUERY,
+};
+use crate::state::AppState;
 
 pub async fn list_orders(
     State(state): State<AppState>,

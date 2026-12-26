@@ -13,7 +13,9 @@ use crate::auth::AuthUser;
 use crate::models::{Item, ItemRequestInput, ItemUpdateRequest};
 use crate::state::AppState;
 
-use crate::constants::{CACHE_TTL_SEC, IN_STOCK, ITEM_COLUMNS, PRODUCT_UPDATE_QUERY};
+use crate::constants::{CACHE_TTL_SEC, IN_STOCK, ITEM_COLUMNS};
+
+use crate::queries::PRODUCT_UPDATE_QUERY;
 
 pub async fn create_item(
     State(state): State<AppState>,

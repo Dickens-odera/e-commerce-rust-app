@@ -11,8 +11,9 @@ use crate::auth::{
 
 use crate::constants::{
     CACHE_TTL_SEC, REFRESH_COOKIE_NAME, REFRESH_TOKEN_DAYS, ROLE_CUSTOMER, USER_COLUMNS,
-    USER_REGISTRATION_QUERY,
 };
+use crate::queries::USER_REGISTRATION_QUERY;
+
 use crate::error::{AppError, AppJson, AppResult, ValidatedJson, require};
 use crate::models::{
     ChangePasswordInput, EmailVerificationRequest, LoginIput, LoginResponse, NameUpdateInput, User,

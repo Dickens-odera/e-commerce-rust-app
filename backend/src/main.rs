@@ -5,6 +5,7 @@ mod error;
 mod handlers;
 mod helpers;
 mod models;
+mod queries;
 mod response;
 mod routes;
 mod state;
