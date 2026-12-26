@@ -73,8 +73,10 @@ jobs:
         run: cargo clippy --all-targets --all-features -- -W warnings
 
       #check and deny unsecure crates, duplicate dependancies, licence issues and bad crates
-      - name: Cargo Deny
+      - name: Install cargo-deny
         uses: taiki-e/install-action@cargo-deny
+
+      - name: Run cargo-deny
         run: cargo deny check
 
       - name: Run Tests
