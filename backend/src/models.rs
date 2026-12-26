@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use time::{OffsetDateTime};
 use serde::{Deserialize, Serialize};
 use sqlx::{FromRow, Row, postgres::PgRow};
 use validator::{Validate, ValidationError};
@@ -12,8 +12,8 @@ pub struct Item {
     pub price: f64, //Option<Decimal>,
     pub availability: String,
     pub quantity: Option<i64>,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: Option<DateTime<Utc>>,
+    pub created_at: OffsetDateTime,
+    pub updated_at: Option<OffsetDateTime>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -54,8 +54,8 @@ pub struct Order {
     pub customer_id: i64,
     pub item_id: i64,
     pub status: String,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: Option<DateTime<Utc>>,
+    pub created_at: OffsetDateTime,
+    pub updated_at: Option<OffsetDateTime>,
 }
 
 #[derive(Debug, Deserialize, sqlx::FromRow)]
@@ -71,7 +71,7 @@ pub struct User {
     pub email: String,
     pub phone: String,
     pub role: String,
-    pub created_at: DateTime<Utc>,
+    pub created_at: OffsetDateTime,
 }
 
 #[derive(Debug, Default, Deserialize, Validate)]
@@ -155,8 +155,8 @@ pub struct NameUpdateInput {
 pub struct OrderDetails {
     pub id: i64,
     pub status: String,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: Option<DateTime<Utc>>,
+    pub created_at: OffsetDateTime,
+    pub updated_at: Option<OffsetDateTime>,
     pub customer: UserSummary,
     pub item: ItemSummary,
 }
@@ -167,8 +167,8 @@ pub struct UserSummary {
     pub name: String,
     pub email: String,
     pub phone: String,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: Option<DateTime<Utc>>,
+    pub created_at: OffsetDateTime,
+    pub updated_at: Option<OffsetDateTime>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -179,8 +179,8 @@ pub struct ItemSummary {
     pub description: String,
     pub availability: String,
     pub quantity: i64,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: Option<DateTime<Utc>>,
+    pub created_at: OffsetDateTime,
+    pub updated_at: Option<OffsetDateTime>,
     pub vendor: Option<UserSummary>,
 }
 

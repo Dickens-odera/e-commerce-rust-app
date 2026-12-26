@@ -4,14 +4,13 @@ use argon2::{
 };
 use axum::{extract::FromRequestParts, http::request::Parts};
 use axum_extra::extract::cookie::{Cookie, SameSite};
-use chrono::{Duration, Utc};
+use time::{OffsetDateTime, Duration};
 use deadpool_redis::redis::AsyncCommands;
 use jsonwebtoken::{DecodingKey, EncodingKey, Header, Validation, decode, encode};
 use rand::{Rng, distr::Alphanumeric};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
-use time::Duration as TimeDuration;
 
 use crate::config::Config;
 use crate::error::{AppError, AppResult};
@@ -52,13 +51,13 @@ pub fn create_access_token(
     token_version: i32,
     secret: &str,
 ) -> AppResult<String> {
-    let expires = Utc::now() + Duration::minutes(ACCESS_TOKEN_MINUTES);
+    let expires = OffsetDateTime::now_utc() + Duration::minutes(ACCESS_TOKEN_MINUTES);
 
     let claims = Claims {
         sub: user_id,
         role: role.to_string(),
         token_version,
-        exp: expires.timestamp() as usize,
+        exp: expires.unix_timestamp() as usize,
     };
 
     let key = EncodingKey::from_secret(secret.as_bytes())
@@ -91,7 +90,7 @@ pub fn build_refresh_cookie(raw_token: String, is_prod: bool) -> Cookie<'static>
         .secure(is_prod)
         .same_site(SameSite::Strict)
         .path(AUTH_COOKIE_PATH)
-        .max_age(TimeDuration::days(REFRESH_TOKEN_DAYS))
+        .max_age(Duration::days(REFRESH_TOKEN_DAYS))
         .build()
 }
 
@@ -101,7 +100,7 @@ pub fn clear_refresh_cookie(is_prod: bool) -> Cookie<'static> {
         .secure(is_prod)
         .same_site(SameSite::Strict)
         .path(AUTH_COOKIE_PATH)
-        .max_age(TimeDuration::ZERO)
+        .max_age(Duration::ZERO)
         .build()
 }
 

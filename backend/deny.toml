@@ -1,0 +1,46 @@
+[graph]
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "x86_64-unknown-linux-musl",
+    # Add local dev OS target if running locally on macOS or Windows:
+    # "aarch64-apple-darwin",
+    # "x86_64-pc-windows-msvc",
+]
+all-features = true
+
+[advisories]
+# Change to "workspace" if a third-party crate pulls in an unmaintained transitive dependency
+unmaintained = "all"
+ignore = [
+    # Uncomment only if `cargo tree -i chrono` shows a third-party crate still requires chrono:
+    # { id = "RUSTSEC-2026-0543", reason = "Transitive dependency from third-party crate" },
+]
+
+# [licenses]
+# allow = [
+#     "MIT",
+#     "Apache-2.0",
+#     "Apache-2.0 WITH LLVM-exception",
+#     "BSD-2-Clause",
+#     "BSD-3-Clause",
+#     "ISC",
+#     "Unicode-3.0",
+#     "Zlib",
+#     "CC0-1.0",
+#     "0BSD",
+#     "MPL-2.0",
+# ]
+confidence-threshold = 0.8
+
+[bans]
+multiple-versions = "warn"
+wildcards = "allow"
+highlight = "all"
+deny = []
+skip = []
+
+# [sources]
+# unknown-registry = "deny"
+# unknown-git = "deny"
+# allow-registry = ["https://github.com"]
+# allow-git = []

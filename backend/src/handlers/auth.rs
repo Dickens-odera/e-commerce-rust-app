@@ -1,8 +1,8 @@
 use axum::{extract::State, http::StatusCode};
 use axum_extra::extract::CookieJar;
-use chrono::{Duration, Utc};
 use sqlx::AssertSqlSafe;
 use uuid::Uuid;
+use time::{OffsetDateTime, Duration};
 
 use crate::auth::{
     AuthUser, build_refresh_cookie, clear_refresh_cookie, create_access_token,
@@ -34,8 +34,8 @@ struct RefreshTokenRow {
     id: i64,
     user_id: i64,
     family_id: Uuid,
-    expires_at: chrono::DateTime<Utc>,
-    revoked_at: Option<chrono::DateTime<Utc>>,
+    expires_at: OffsetDateTime,
+    revoked_at: Option<OffsetDateTime>,
 }
 
 async fn issue_session(
@@ -47,7 +47,7 @@ async fn issue_session(
 ) -> AppResult<(CookieJar, String)> {
     let access_token = create_access_token(user_id, role, token_version, &state.jwt_secret)?;
     let (raw_refresh, refresh_hash) = generate_refresh_token();
-    let expires_at = Utc::now() + Duration::days(REFRESH_TOKEN_DAYS);
+    let expires_at = OffsetDateTime::now_utc() + Duration::days(REFRESH_TOKEN_DAYS);
 
     sqlx::query(
         "INSERT INTO refresh_tokens (user_id, family_id, token_hash, expires_at)
@@ -131,7 +131,7 @@ pub async fn refresh(
         return Err(AppError::Unauthorized);
     }
 
-    if record.expires_at <= Utc::now() {
+    if record.expires_at <= OffsetDateTime::now_utc() {
         return Err(AppError::Unauthorized);
     }
 
@@ -141,7 +141,7 @@ pub async fn refresh(
         .await?;
 
     let (new_raw_refresh, new_refresh_hash) = generate_refresh_token();
-    let new_expires_at = Utc::now() + Duration::days(REFRESH_TOKEN_DAYS);
+    let new_expires_at = OffsetDateTime::now_utc() + Duration::days(REFRESH_TOKEN_DAYS);
 
     sqlx::query(
         "INSERT INTO refresh_tokens (user_id, family_id, token_hash, expires_at)
