@@ -354,10 +354,10 @@ pub async fn update_order(
     responses(
         (status = 200, description = "Order accepted successfully", body = EmptyResponse),
         (status = 400, description = "Order cannot be accepted in its current status", body = ErrorResponse),
-        (status = 401, description = "Unauthorized", body = ErrorResponse),
-        (status = 403, description = "Forbidden", body = ErrorResponse),
-        (status = 404, description = "Order not found", body = ErrorResponse),
-        (status = 500, description = "Internal server error", body = ErrorResponse)
+        (status = 401, description = "Unauthorized", body = UnauthorizedErrorResponse),
+        (status = 403, description = "Forbidden", body = ForbiddenErrorResponse),
+        (status = 404, description = "Order not found", body = NotFoundErrorResponse),
+        (status = 500, description = "Internal server error", body = InternalErrorResponse)
     )
 )]
 pub async fn accept_order(
