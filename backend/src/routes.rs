@@ -60,6 +60,7 @@ impl Modify for SecurityAddon {
         (name = "Health", description = "Service health checks"),
         (name = "Auth", description = "Authentication and session management"),
         (name = "Users", description = "User accounts"),
+        (name = "Customers", description = "Customer management"),
         (name = "Products", description = "Product catalog"),
         (name = "Orders", description = "Order lifecycle management"),
     )
