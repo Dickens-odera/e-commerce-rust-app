@@ -1,124 +1,144 @@
-E-Commerce Core API — Rust, Axum, PostgreSQL & Redis
+# E-Commerce Core API
 
-A production-grade, asynchronous e-commerce backend engineered in Rust using Axum, PostgreSQL (sqlx), and Redis (deadpool-redis). Built around strict transactional data integrity, zero-allocation hot paths, hardened session security, resilient caching, and automated test-gated cloud deployment.
-• Live API Root: https://e-commerce-rust-backend-api.onrender.com
-• Interactive Swagger UI: https://e-commerce-rust-backend-api.onrender.com/swagger-ui
-• OpenAPI 3.1 Spec: https://e-commerce-rust-backend-api.onrender.com/api-docs/openapi.json
+**Rust · Axum · PostgreSQL · Redis**
 
-System Architecture
+A production-grade, asynchronous e-commerce backend built around strict transactional data integrity, zero-allocation hot paths, hardened session security, resilient caching, and test-gated cloud deployment.
 
-Show Code
-Download diagram SVG
+| Resource | Link |
+| --- | --- |
+| Live API root | <https://e-commerce-rust-backend-api.onrender.com> |
+| Swagger UI | <https://e-commerce-rust-backend-api.onrender.com/swagger-ui> |
+| OpenAPI 3.1 spec | <https://e-commerce-rust-backend-api.onrender.com/api-docs/openapi.json> |
 
-Architectural Decisions & Engineering Guarantees
+## Table of Contents
 
+- [System Architecture](#system-architecture)
+- [Engineering Guarantees](#engineering-guarantees)
+- [Tech Stack](#tech-stack)
+- [API Overview](#api-overview)
+- [Local Development](#local-development)
+- [Docker Build and CI/CD](#docker-build-and-cicd)
 
-1. Concurrency & Inventory Integrity (PostgreSQL)
+## System Architecture
 
-• Atomic Single-Round-Trip Checkout: Order creation and inventory decrement execute atomically in PostgreSQL to eliminate Time-of-Check to Time-of-Use (TOCTOU) race conditions and overselling under concurrent load.
-• Transactional Stock Reconciliation: Cancelling an order atomically transitions order state, restores item stock, and returns the updated aggregate in a single database operation while guarding against invalid state transitions (completed, disputed, cancelled).
-• Pessimistic Row Locking (FOR UPDATE): Critical state mutations (refresh token rotation and password updates) lock target rows inside explicit transactions to prevent concurrent replay races.
+```mermaid
+flowchart TD
+    Client[Client / Frontend] -->|HTTPS + JWT / HTTP-Only Cookie| Axum[Axum Router & Middleware]
+    Axum -->|Extractors: AuthUser / ValidatedJson| Handlers[Domain Handlers]
+    Handlers -->|Cache-Aside Read / PIPE Invalidation| Redis[(Redis Pool)]
+    Handlers -->|Transactional Queries / Row Locks| PG[(PostgreSQL Pool)]
 
-2. Resilient Cache-Aside Strategy (Redis)
+    classDef client fill:#DBEAFE,stroke:#2563EB,stroke-width:2px,color:#1E3A8A
+    classDef app fill:#EDE9FE,stroke:#7C3AED,stroke-width:2px,color:#4C1D95
+    classDef cache fill:#FEE2E2,stroke:#DC2626,stroke-width:2px,color:#7F1D1D
+    classDef db fill:#D1FAE5,stroke:#059669,stroke-width:2px,color:#064E3B
 
-• Role-Scoped Caching: Order lists are partitioned by access scope (orders:all, orders:vendor:{id}, orders:customer:{id}) with TTL expiration to prevent cross-tenant data leaks.
-• Atomic Pipelined Invalidation (PIPE): Write operations batch cache updates and list invalidations into a single Redis network round-trip (set_ex + del), minimizing stale reads.
-• Graceful Degradation: Redis failures never take down the API—cache read/write errors fall back transparently to PostgreSQL without failing user requests.
+    class Client client
+    class Axum,Handlers app
+    class Redis cache
+    class PG db
+```
 
-3. Hardened Authentication & Session Security
+## Engineering Guarantees
 
-• Dual-Token Architecture: Short-lived stateless JWT access tokens paired with HTTP-only, rotated refresh token cookies.
-• Refresh Token Family Reuse Detection: Every login initializes a family_id. Rotating a refresh token revokes the previous token; if a revoked token is ever replayed, the entire token family is immediately invalidated inside a transaction.
-• Instant Session Revocation (token_version): Changing a password increments the user's token_version in PostgreSQL and updates Redis, immediately invalidating existing access tokens without waiting for JWT expiry.
+### Concurrency and Inventory Integrity (PostgreSQL)
 
-4. Idiomatic Rust & Zero-Overhead Abstractions
+- **Atomic single-round-trip checkout:** Order creation and inventory decrement execute atomically, eliminating time-of-check to time-of-use (TOCTOU) race conditions and overselling under concurrent load.
+- **Transactional stock reconciliation:** Cancelling an order transitions its state, restores item stock, and returns the updated aggregate in a single database operation, while guarding against invalid state transitions (`completed`, `disputed`, `cancelled`).
+- **Pessimistic row locking (`FOR UPDATE`):** Refresh token rotation and password updates lock target rows inside explicit transactions to prevent concurrent replay races.
 
-• Type-Safe Extractors: Custom Axum extractors (AuthUser, AppJson, ValidatedJson) enforce authentication, RBAC (admin, vendor, customer), and payload validation before handler logic runs.
-• Static Query Construction (LazyLock): Complex multi-table JOIN queries are assembled once at startup via std::sync::LazyLock<String> and reused as &'static str, eliminating per-request heap allocations.
-• Unified API Contracts & OpenAPI 3.1: Every endpoint returns a deterministic ApiResponse<T> or ErrorResponse envelope, with interactive Swagger UI auto-generated from handler signatures via utoipa and utoipa-axum.
+### Resilient Cache-Aside Strategy (Redis)
 
-Tech Stack
+- **Role-scoped caching:** Order lists are partitioned by access scope (`orders:all`, `orders:vendor:{id}`, `orders:customer:{id}`) with TTL expiration to prevent cross-tenant data leaks.
+- **Atomic pipelined invalidation:** Writes batch cache updates and list invalidations (`set_ex` + `del`) into a single network round-trip, minimizing stale reads.
+- **Graceful degradation:** Redis failures never take down the API. Cache read and write errors fall back to PostgreSQL without failing user requests.
 
+### Authentication and Session Security
 
-Layer	Technology	Purpose
-Language & Runtime
-	Rust (2024 Edition), Tokio	Asynchronous, memory-safe, zero-GC execution
-Web Framework
-	Axum 0.8, Tower-HTTP	Modular routing, custom extractors, multi-origin CORS, tracing
-Database
-	PostgreSQL 16, SQLx	Async connection pooling, transactions, FromRow nested mapping
-Caching
-	Redis 7, deadpool-redis	Connection-pooled Cache-Aside layer & pipelined invalidation
-Auth & Security
-	jsonwebtoken, Argon2	Password hashing, JWT verification, refresh token rotation
-API Docs
-	utoipa, utoipa-axum, Swagger UI	Compile-time OpenAPI 3.1 generation at /swagger-ui
-Containers & CI/CD
-	Docker (cargo-chef), GitHub Actions, Render	Multi-stage builds, automated quality gates, IaC deployment
+- **Dual-token architecture:** Short-lived stateless JWT access tokens paired with rotated, HTTP-only refresh token cookies.
+- **Refresh token reuse detection:** Every login initializes a `family_id`. Rotation revokes the previous token; replaying a revoked token invalidates the entire family inside a transaction.
+- **Instant session revocation:** A password change increments the user's `token_version` in PostgreSQL and updates Redis, invalidating existing access tokens without waiting for JWT expiry.
 
-Tech StackExport to Sheets
+### Idiomatic Rust and Zero-Overhead Abstractions
 
-API Overview
+- **Type-safe extractors:** `AuthUser`, `AppJson`, and `ValidatedJson` enforce authentication, RBAC (`admin`, `vendor`, `customer`), and payload validation before handler logic runs.
+- **Static query construction:** Complex multi-table `JOIN` queries are assembled once via `std::sync::LazyLock<String>` and reused as `&'static str`, eliminating per-request query string allocations.
+- **Unified API contracts:** Every endpoint returns a deterministic `ApiResponse<T>` or `ErrorResponse` envelope, with OpenAPI 3.1 docs generated from handler signatures via `utoipa` and `utoipa-axum`.
 
-All endpoints are versioned under /api/v1 and documented interactively at /swagger-ui.
+## Tech Stack
 
-Domain	Endpoints	Highlights
-Health
-	GET /health	Live PostgreSQL connectivity check (SELECT 1)
-Auth
-	POST /auth/register, /login, /refresh, /logout, GET/PUT /auth/me, PATCH /auth/password	Cookie rotation, reuse detection, token_version revocation
-Users
-	GET/POST /users, GET/DELETE /users/{id}	Admin-only user provisioning & self-or-admin access guards
-Products
-	GET/POST /products, GET/PATCH/DELETE /products/{id}	Vendor ownership enforcement & Redis product caching
-Orders
-	GET/POST /orders, GET/PATCH/DELETE /orders/{id}, PATCH /orders/{id}/cancel	Atomic stock decrement, role-scoped lists, transactional cancellation
+| Layer | Technology | Purpose |
+| --- | --- | --- |
+| Language and runtime | Rust (2024 Edition), Tokio | Asynchronous, memory-safe, zero-GC execution |
+| Web framework | Axum 0.8, Tower-HTTP | Modular routing, custom extractors, multi-origin CORS, tracing |
+| Database | PostgreSQL 16, SQLx | Async connection pooling, transactions, `FromRow` nested mapping |
+| Caching | Redis 7, `deadpool-redis` | Pooled cache-aside layer and pipelined invalidation |
+| Auth and security | `jsonwebtoken`, Argon2 | Password hashing, JWT verification, refresh token rotation |
+| API docs | `utoipa`, `utoipa-axum`, Swagger UI | Compile-time OpenAPI 3.1 generation |
+| Containers and CI/CD | Docker (`cargo-chef`), GitHub Actions, Render | Multi-stage builds, quality gates, IaC deployment |
 
-API OverviewExport to Sheets
+## API Overview
 
-Local Development Setup
+Endpoints are versioned under `/api/v1` and documented interactively at `/swagger-ui`.
 
+| Domain | Endpoints | Highlights |
+| --- | --- | --- |
+| Health | `GET /health` | Live PostgreSQL connectivity check (`SELECT 1`) |
+| Auth | `POST /auth/register`<br>`POST /auth/login`<br>`POST /auth/refresh`<br>`POST /auth/logout`<br>`GET, PUT /auth/me`<br>`PATCH /auth/password` | Cookie rotation, reuse detection, `token_version` revocation |
+| Users | `GET, POST /users`<br>`GET, DELETE /users/{id}` | Admin-only provisioning, self-or-admin access guards |
+| Products | `GET, POST /products`<br>`GET, PATCH, DELETE /products/{id}` | Vendor ownership enforcement, Redis product caching |
+| Orders | `GET, POST /orders`<br>`GET, PATCH, DELETE /orders/{id}`<br>`PATCH /orders/{id}/cancel` | Atomic stock decrement, role-scoped lists, transactional cancellation |
 
-Option 1: Docker Compose (Recommended)
+## Local Development
+
+### Option 1: Docker Compose (recommended)
 
 Run the entire stack (Rust API, PostgreSQL 16, and Redis 7) with one command:
-bash
+
+```bash
 docker compose up --build
-Use code with caution.
-• API Base URL: http://localhost:8000/api/v1
-• Swagger UI: http://localhost:8000/swagger-ui
+```
 
-Option 2: Native Cargo Workflow
+- API base URL: <http://localhost:8000/api/v1>
+- Swagger UI: <http://localhost:8000/swagger-ui>
 
-If you prefer running PostgreSQL and Redis via Docker while iterating natively with cargo:
-1. Create a .env file in backend/:env
-DATABASE_URL=postgres://postgres:postgres@localhost:5432/ecommerce
-REDIS_URL=redis://127.0.0.1:6379
-JWT_SECRET=replace_with_a_strong_random_secret_at_least_32_chars
-ADMIN_NAME=Admin
-ADMIN_EMAIL=admin@example.com
-ADMIN_PASSWORD=StrongAdminPassword123
-ALLOWED_ORIGINS=http://localhost:3000
-APP_ENV=development
-PORT=8000
-Use code with caution.
-2. Run migrations & start the server:bash
-cd backend
-sqlx migrate run
-cargo run
-Use code with caution.
+### Option 2: Native Cargo workflow
 
-Production Docker Build & CI/CD Pipeline
+Use this if you prefer running PostgreSQL and Redis in Docker while iterating natively with Cargo. Migrations require [`sqlx-cli`](https://crates.io/crates/sqlx-cli).
 
+1. Create a `.env` file in `backend/`:
 
-Optimized Multi-Stage Docker Image (backend/Dockerfile)
+   ```env
+   DATABASE_URL=postgres://postgres:postgres@localhost:5432/ecommerce
+   REDIS_URL=redis://127.0.0.1:6379
+   JWT_SECRET=replace_with_a_strong_random_secret_at_least_32_chars
+   ADMIN_NAME=Admin
+   ADMIN_EMAIL=admin@example.com
+   ADMIN_PASSWORD=StrongAdminPassword123
+   ALLOWED_ORIGINS=http://localhost:3000
+   APP_ENV=development
+   PORT=8000
+   ```
 
-• cargo-chef Dependency Caching: Separates dependency compilation (cargo chef cook --release) from application source compilation so Docker layer caching avoids full rebuilds when only application code changes.
-• Slim Runtime Image: Copies only the compiled release binary into debian:bookworm-slim with ca-certificates, keeping the production attack surface and image size minimal.
+2. Run migrations and start the server:
 
-Test-Gated Deployment to Render (.github/workflows/deploy.yml & render.yaml)
+   ```bash
+   cd backend
+   sqlx migrate run
+   cargo run
+   ```
 
-Infrastructure is defined declaratively in render.yaml (autoDeploy: false) so deployments are strictly gated by GitHub Actions on pushes to main:
-1. Quality & Security Gates: Runs cargo fmt --check, cargo clippy -- -W warnings, and cargo deny check advisories bans to catch formatting drift, lints, and vulnerable/banned crates.
-2. Service-Backed Integration Tests: Spins up ephemeral PostgreSQL 16 and Redis 7 containers in GitHub Actions to run cargo test --all against real database transactions and cache operations.
-3. Secret Sync & Zero-Downtime Deploy: Once all checks pass, GitHub Actions syncs production secrets to Render via the Render REST API and triggers a zero-downtime deployment verified against /api/v1/health.
+## Docker Build and CI/CD
+
+### Multi-stage Docker image (`backend/Dockerfile`)
+
+- **Dependency caching:** `cargo-chef` compiles dependencies (`cargo chef cook --release`) separately from application code, so code-only changes avoid full rebuilds.
+- **Slim runtime:** Only the release binary is copied into `debian:bookworm-slim` with `ca-certificates`, keeping the attack surface and image size small.
+
+### Test-gated deployment to Render
+
+Infrastructure is declared in `render.yaml` with `autoDeploy: false`, so pushes to `main` deploy only through GitHub Actions (`.github/workflows/deploy.yml`).
+
+1. **Quality and security gates:** `cargo fmt --check`, `cargo clippy -- -W warnings`, and `cargo deny check advisories bans` catch formatting drift, lints, and vulnerable or banned crates.
+2. **Integration tests:** `cargo test --all` runs against ephemeral PostgreSQL 16 and Redis 7 containers.
+3. **Secret sync and deploy:** Production secrets are synced via the Render REST API, then a zero-downtime deployment is triggered and verified against `/api/v1/health`.
