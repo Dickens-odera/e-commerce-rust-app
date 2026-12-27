@@ -11,7 +11,7 @@ pub struct Config {
     pub admin_password: String,
     pub static_dir: Option<String>,
     pub is_prod: bool,
-    pub frontend_url: String,
+    pub allowed_origins: String,
     pub redis_url: String,
 }
 
@@ -31,6 +31,12 @@ impl Config {
                 )
             })
             .unwrap_or(false);
+
+        let allowed_origins = env::var("ALLOWED_ORIGINS")
+            .or_else(|_| env::var("FRONTEND_URL"))
+            .ok()
+            .filter(|u| !u.trim().is_empty())
+            .unwrap_or_else(|| "http://localhost:3000".into());
 
         Self {
             database_url: required("DATABASE_URL"),
@@ -57,10 +63,7 @@ impl Config {
                 .filter(|u| !u.trim().is_empty())
                 .unwrap_or_else(|| "redis://127.0.0.1:6379".into()),
 
-            frontend_url: env::var("FRONTEND_URL")
-                .ok()
-                .filter(|u| !u.trim().is_empty())
-                .unwrap_or_else(|| "http://localhost:3000".into()),
+            allowed_origins,
         }
     }
 }

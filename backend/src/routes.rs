@@ -1,10 +1,12 @@
 use axum::{
-    Router,
+    Json, Router,
     http::{
         HeaderValue, Method,
         header::{AUTHORIZATION, CONTENT_TYPE},
     },
+    routing::get,
 };
+use serde_json::{Value, json};
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
 use utoipa::{
     Modify, OpenApi,
@@ -63,12 +65,40 @@ impl Modify for SecurityAddon {
 )]
 pub struct ApiDoc;
 
+async fn root() -> Json<Value> {
+    Json(json!({
+        "service": "E-Commerce Rust Backend API",
+        "version": API_VERSION,
+        "status": "running",
+        "docs": "/swagger-ui",
+        "openapi_spec": "/api-docs/openapi.json",
+        "health": format!("/api/{API_VERSION}/health")
+    }))
+}
+
 pub fn router(state: AppState) -> Router {
+    //FRONTEND_URL=http://localhost:3000  for single origin
+    //FRONTEND_URL=http://localhost:3000, https://e-commerce.app
+
+    let allowed_origins: Vec<HeaderValue> = state
+        .allowed_origins
+        .split(',')
+        .map(str::trim)
+        .filter(|origin| !origin.is_empty())
+        .map(|origin| {
+            origin
+                .parse::<HeaderValue>()
+                .unwrap_or_else(|_| panic!("Invalid FRONTEND_URL origin: {origin}"))
+        })
+        .collect();
+
+    assert!(
+        !allowed_origins.is_empty(),
+        "FRONTEND_URL must contain at least one valid origin"
+    );
+
     let cors = CorsLayer::new()
-        .allow_origin([state
-            .frontend_url
-            .parse::<HeaderValue>()
-            .expect("Invalid FRONTEND_URL")])
+        .allow_origin(allowed_origins)
         .allow_methods([
             Method::GET,
             Method::POST,
@@ -94,6 +124,7 @@ pub fn router(state: AppState) -> Router {
 
     //Attach Swagger UI, middleware layers, and AppState
     router
+        .route("/", get(root))
         .merge(SwaggerUi::new("/swagger-ui").url("/api-docs/openapi.json", open_api_spec))
         .layer(cors)
         .layer(TraceLayer::new_for_http())

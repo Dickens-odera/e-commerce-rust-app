@@ -7,5 +7,5 @@ pub struct AppState {
     pub jwt_secret: String,
     pub redis: RedisPool,
     pub is_prod: bool,
-    pub frontend_url: String,
+    pub allowed_origins: String,
 }
