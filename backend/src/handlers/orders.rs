@@ -4,9 +4,10 @@ use axum::{
 };
 use deadpool_redis::redis::AsyncCommands;
 use sqlx::AssertSqlSafe;
+use utoipa_axum::{router::OpenApiRouter, routes};
 
-use crate::error::{AppError, AppJson, AppResult, require};
-use crate::response::ApiResponse;
+use crate::error::{AppError, AppJson, AppResult, ErrorResponse, require};
+use crate::response::{ApiResponse, EmptyResponse};
 
 use crate::auth::AuthUser;
 use crate::constants::{
@@ -21,6 +22,18 @@ use crate::queries::{
 };
 use crate::state::AppState;
 
+#[utoipa::path(
+    get,
+    path = "/orders",
+    tag = "Orders",
+    security(("bearer_auth" = [])),
+    responses(
+        (status = 200, description = "Orders retrieved successfully (scoped by admin, vendor, or customer role)", body = ApiResponse<Vec<OrderDetails>>),
+        (status = 401, description = "Unauthorized", body = ErrorResponse),
+        (status = 403, description = "Forbidden", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
+    )
+)]
 pub async fn list_orders(
     State(state): State<AppState>,
     user: AuthUser,
@@ -72,6 +85,21 @@ pub async fn list_orders(
     Ok(ApiResponse::ok("Orders retrieved successfully", orders))
 }
 
+#[utoipa::path(
+    post,
+    path = "/orders",
+    tag = "Orders",
+    security(("bearer_auth" = [])),
+    request_body = OrderRequest,
+    responses(
+        (status = 201, description = "Order created successfully", body = ApiResponse<OrderDetails>),
+        (status = 400, description = "Product out of stock or owned by requester", body = ErrorResponse),
+        (status = 401, description = "Unauthorized", body = ErrorResponse),
+        (status = 404, description = "Item not found", body = ErrorResponse),
+        (status = 422, description = "Validation failed", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
+    )
+)]
 pub async fn create_order(
     State(state): State<AppState>,
     user: AuthUser,
@@ -115,6 +143,22 @@ pub async fn create_order(
     ))
 }
 
+#[utoipa::path(
+    get,
+    path = "/orders/{id}",
+    tag = "Orders",
+    security(("bearer_auth" = [])),
+    params(
+        ("id" = i64, Path, description = "Order ID")
+    ),
+    responses(
+        (status = 200, description = "Order details retrieved successfully", body = ApiResponse<OrderDetails>),
+        (status = 401, description = "Unauthorized", body = ErrorResponse),
+        (status = 403, description = "Forbidden", body = ErrorResponse),
+        (status = 404, description = "Order not found", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
+    )
+)]
 pub async fn get_order_by_id(
     State(state): State<AppState>,
     Path(id): Path<i64>,
@@ -169,6 +213,24 @@ pub async fn get_order_by_id(
 //what should happend when an order is cancelled?, send out emails?, notifications?,
 //what if the customer had paid for this order and it ended up being accidentally cancelled before payment confirmation?
 //what if the vendor just created a fake item to scam clients and this ended up being a scam after payment?
+
+#[utoipa::path(
+    patch,
+    path = "/orders/{id}/cancel",
+    tag = "Orders",
+    security(("bearer_auth" = [])),
+    params(
+        ("id" = i64, Path, description = "Order ID to cancel")
+    ),
+    responses(
+        (status = 200, description = "Order cancelled successfully", body = ApiResponse<OrderDetails>),
+        (status = 400, description = "Order cannot be cancelled in its current status", body = ErrorResponse),
+        (status = 401, description = "Unauthorized", body = ErrorResponse),
+        (status = 403, description = "Forbidden", body = ErrorResponse),
+        (status = 404, description = "Order not found", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
+    )
+)]
 pub async fn cancel_order(
     State(state): State<AppState>,
     user: AuthUser,
@@ -224,6 +286,22 @@ pub async fn cancel_order(
     ))
 }
 
+#[utoipa::path(
+    delete,
+    path = "/orders/{id}",
+    tag = "Orders",
+    security(("bearer_auth" = [])),
+    params(
+        ("id" = i64, Path, description = "Order ID to delete")
+    ),
+    responses(
+        (status = 200, description = "Order deleted successfully", body = EmptyResponse),
+        (status = 401, description = "Unauthorized", body = ErrorResponse),
+        (status = 403, description = "Forbidden", body = ErrorResponse),
+        (status = 404, description = "Order not found", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
+    )
+)]
 pub async fn delete_order(
     State(state): State<AppState>,
     _user: AuthUser,
@@ -236,6 +314,23 @@ pub async fn delete_order(
     //todo!()
 }
 
+#[utoipa::path(
+    patch,
+    path = "/orders/{id}",
+    tag = "Orders",
+    security(("bearer_auth" = [])),
+    params(
+        ("id" = i64, Path, description = "Order ID to update")
+    ),
+    responses(
+        (status = 200, description = "Order updated successfully", body = ApiResponse<OrderDetails>),
+        (status = 400, description = "Bad request", body = ErrorResponse),
+        (status = 401, description = "Unauthorized", body = ErrorResponse),
+        (status = 403, description = "Forbidden", body = ErrorResponse),
+        (status = 404, description = "Order not found", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
+    )
+)]
 pub async fn update_order(
     State(state): State<AppState>,
     _user: AuthUser,
@@ -244,6 +339,24 @@ pub async fn update_order(
     todo!()
 }
 
+
+#[utoipa::path(
+    patch,
+    path = "/orders/{id}/accept",
+    tag = "Orders",
+    security(("bearer_auth" = [])),
+    params(
+        ("id" = i64, Path, description = "Order ID to accept")
+    ),
+    responses(
+        (status = 200, description = "Order accepted successfully", body = EmptyResponse),
+        (status = 400, description = "Order cannot be accepted in its current status", body = ErrorResponse),
+        (status = 401, description = "Unauthorized", body = ErrorResponse),
+        (status = 403, description = "Forbidden", body = ErrorResponse),
+        (status = 404, description = "Order not found", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
+    )
+)]
 pub async fn accept_order(
     State(state): State<AppState>,
     user: AuthUser,
@@ -252,6 +365,23 @@ pub async fn accept_order(
     todo!()
 }
 
+#[utoipa::path(
+    patch,
+    path = "/orders/{id}/dispute/initiate",
+    tag = "Orders",
+    security(("bearer_auth" = [])),
+    params(
+        ("id" = i64, Path, description = "Order ID to initiate a dispute on")
+    ),
+    responses(
+        (status = 200, description = "Order dispute initiated successfully", body = ApiResponse<OrderDetails>),
+        (status = 400, description = "Dispute cannot be initiated for this order status", body = ErrorResponse),
+        (status = 401, description = "Unauthorized", body = ErrorResponse),
+        (status = 403, description = "Forbidden", body = ErrorResponse),
+        (status = 404, description = "Order not found", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
+    )
+)]
 pub async fn initiate_order_dispute(
     State(state): State<AppState>,
     user: AuthUser,
@@ -260,10 +390,37 @@ pub async fn initiate_order_dispute(
     todo!()
 }
 
+#[utoipa::path(
+    patch,
+    path = "/orders/{id}/complete",
+    tag = "Orders",
+    security(("bearer_auth" = [])),
+    params(
+        ("id" = i64, Path, description = "Order ID to mark as completed")
+    ),
+    responses(
+        (status = 200, description = "Order completed successfully", body = EmptyResponse),
+        (status = 400, description = "Order cannot be completed in its current status", body = ErrorResponse),
+        (status = 401, description = "Unauthorized", body = ErrorResponse),
+        (status = 403, description = "Forbidden", body = ErrorResponse),
+        (status = 404, description = "Order not found", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
+    )
+)]
 pub async fn complete_order(
     State(state): State<AppState>,
     user: AuthUser,
     Path(id): Path<i64>,
 ) -> AppResult<ApiResponse<()>> {
     todo!()
+}
+
+pub fn router() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(list_orders, create_order))
+        .routes(routes!(get_order_by_id, delete_order, update_order))
+        .routes(routes!(accept_order))
+        .routes(routes!(complete_order))
+        .routes(routes!(initiate_order_dispute))
+        .routes(routes!(cancel_order))
 }

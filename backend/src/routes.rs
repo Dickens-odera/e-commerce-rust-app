@@ -7,6 +7,12 @@ use axum::{
     routing::{get, patch, post},
 };
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
+use utoipa::{
+    Modify, OpenApi,
+    openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme},
+};
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_swagger_ui::SwaggerUi;
 
 use crate::handlers::auth;
 use crate::handlers::health;
@@ -17,6 +23,42 @@ use crate::handlers::users;
 use crate::state::AppState;
 
 pub const API_VERSION: &str = "v1";
+
+pub struct SecurityAddon;
+
+impl Modify for SecurityAddon {
+    fn modify(&self, openapi: &mut utoipa::openapi::OpenApi) {
+        if let Some(components) = openapi.components.as_mut() {
+            components.add_security_scheme(
+                "bearer_auth",
+                SecurityScheme::Http(
+                    HttpBuilder::new()
+                    .scheme(HttpAuthScheme::Bearer)
+                    .bearer_format("JWT")
+                    .build(),
+                )
+            );
+        }
+    }
+}
+
+#[derive(OpenApi)]
+#[openapi(
+    info(
+        title = "E-Commerce Rust API",
+        version = "1.0.0",
+        description = "Documentaion for an e-commerce backend API built with Rust and Axum"
+    ),
+    modifiers(&SecurityAddon),
+    tags(
+        (name = "Health", description = "Service health checks"),
+        (name = "Auth", description = "Authentication and session management"),
+        (name = "Users", description = "User accounts"),
+        (name = "Products", description = "Product catalog"),
+        (name = "Orders", description = "Order lifecycle management"),
+    )
+)]
+pub struct ApiDoc;
 
 pub fn router(state: AppState) -> Router {
     let cors = CorsLayer::new()
@@ -33,6 +75,10 @@ pub fn router(state: AppState) -> Router {
         ])
         .allow_headers([AUTHORIZATION, CONTENT_TYPE])
         .allow_credentials(true);
+
+    let _api = OpenApiRouter::new()
+        .merge(health::router())
+        .merge(users::router());
 
     let api = Router::new()
         // API Health
