@@ -3,6 +3,7 @@ use serde_json::{Value, json};
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::error::AppResult;
+use crate::error::InternalErrorResponse;
 use crate::state::AppState;
 
 #[utoipa::path(
@@ -11,7 +12,7 @@ use crate::state::AppState;
     tag = "Health",
     responses(
         (status = 200, description = "Api Service is healthy", body = Value, example = json!({"status": "ok"})),
-        (status = 500, description = "Api server down: Internal server error")
+        (status = 500, description = "Api server down: Internal server error", body = InternalErrorResponse)
     )
 )]
 pub async fn health(State(state): State<AppState>) -> AppResult<Json<Value>> {

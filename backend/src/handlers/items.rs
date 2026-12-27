@@ -1,4 +1,7 @@
-use crate::error::{AppError, AppJson, AppResult, ErrorResponse, require};
+use crate::error::{
+    AppError, AppJson, AppResult, ErrorResponse, ForbiddenErrorResponse, InternalErrorResponse,
+    NotFoundErrorResponse, UnauthorizedErrorResponse, ValidationErrorResponse, require,
+};
 use crate::response::{ApiResponse, EmptyResponse};
 use axum::{
     extract::{Path, State},
@@ -27,10 +30,10 @@ use crate::queries::PRODUCT_UPDATE_QUERY;
     responses(
         (status = 201, description = "Product created successfully", body = ApiResponse<Item>),
         (status = 400, description = "Malformed JSON payload", body = ErrorResponse),
-        (status = 401, description = "Unauthorized", body = ErrorResponse),
-        (status = 403, description = "Admin or vendor role required", body = ErrorResponse),
-        (status = 422, description = "Validation failed", body = ErrorResponse),
-        (status = 500, description = "Internal server error", body = ErrorResponse)
+        (status = 401, description = "Unauthorized", body = UnauthorizedErrorResponse),
+        (status = 403, description = "Admin or vendor role required", body = ForbiddenErrorResponse),
+        (status = 422, description = "Validation failed", body = ValidationErrorResponse),
+        (status = 500, description = "Internal server error", body = InternalErrorResponse)
     )
 )]
 pub async fn create_item(
@@ -85,8 +88,8 @@ pub async fn create_item(
     security(("bearer_auth" = [])),
     responses(
         (status = 200, description = "Products list retrieved successfully", body = ApiResponse<Vec<Item>>),
-        (status = 401, description = "Unauthorized", body = ErrorResponse),
-        (status = 500, description = "Internal server error", body = ErrorResponse)
+        (status = 401, description = "Unauthorized", body = UnauthorizedErrorResponse),
+        (status = 500, description = "Internal server error", body = InternalErrorResponse)
     )
 )]
 pub async fn list_items(
@@ -136,10 +139,10 @@ pub async fn list_items(
     ),
     responses(
         (status = 200, description = "Product detail retrieved successfully", body = ApiResponse<Item>),
-        (status = 401, description = "Unauthorized", body = ErrorResponse),
-        (status = 403, description = "Forbidden", body = ErrorResponse),
-        (status = 404, description = "Item not found", body = ErrorResponse),
-        (status = 500, description = "Internal server error", body = ErrorResponse)
+        (status = 401, description = "Unauthorized", body = UnauthorizedErrorResponse),
+        (status = 403, description = "Forbidden", body = ForbiddenErrorResponse),
+        (status = 404, description = "Item not found", body = NotFoundErrorResponse),
+        (status = 500, description = "Internal server error", body = InternalErrorResponse)
     )
 )]
 pub async fn get_item_by_id(
@@ -193,10 +196,10 @@ pub async fn get_item_by_id(
     ),
     responses(
         (status = 200, description = "Product deleted successfully", body = EmptyResponse),
-        (status = 401, description = "Unauthorized", body = ErrorResponse),
-        (status = 403, description = "Forbidden", body = ErrorResponse),
-        (status = 404, description = "Product not found", body = ErrorResponse),
-        (status = 500, description = "Internal server error", body = ErrorResponse)
+        (status = 401, description = "Unauthorized", body = UnauthorizedErrorResponse),
+        (status = 403, description = "Forbidden", body = ForbiddenErrorResponse),
+        (status = 404, description = "Product not found", body = NotFoundErrorResponse),
+        (status = 500, description = "Internal server error", body = InternalErrorResponse)
     )
 )]
 pub async fn delete_item(
@@ -236,10 +239,10 @@ pub async fn delete_item(
     responses(
         (status = 200, description = "Product updated successfully", body = EmptyResponse),
         (status = 400, description = "Missing fields for product update", body = ErrorResponse),
-        (status = 401, description = "Unauthorized", body = ErrorResponse),
-        (status = 403, description = "Forbidden", body = ErrorResponse),
-        (status = 404, description = "Product not found", body = ErrorResponse),
-        (status = 500, description = "Internal server error", body = ErrorResponse)
+        (status = 401, description = "Unauthorized", body = UnauthorizedErrorResponse),
+        (status = 403, description = "Forbidden", body = ForbiddenErrorResponse),
+        (status = 404, description = "Product not found", body = NotFoundErrorResponse),
+        (status = 500, description = "Internal server error", body = InternalErrorResponse)
     )
 )]
 pub async fn update_item(

@@ -32,6 +32,91 @@ pub struct ErrorResponse {
     pub details: ErrorDetails,
 }
 
+#[derive(Debug, Serialize, ToSchema)]
+pub struct UnauthorizedErrorResponse {
+    #[schema(example = "error")]
+    pub status: &'static str,
+    #[schema(example = 401)]
+    pub status_code: u16,
+    #[schema(example = "Please sign in")]
+    pub message: String,
+    #[schema(value_type = Object, example = json!({"error_code": "UNAUTHORIZED"}))]
+    pub details: ErrorDetails,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ForbiddenErrorResponse {
+    #[schema(example = "error")]
+    pub status: &'static str,
+    #[schema(example = 403)]
+    pub status_code: u16,
+    #[schema(example = "You are not allowed")]
+    pub message: String,
+    #[schema(value_type = Object, example = json!({"error_code": "FORBIDDEN"}))]
+    pub details: ErrorDetails,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct NotFoundErrorResponse {
+    #[schema(example = "error")]
+    pub status: &'static str,
+    #[schema(example = 404)]
+    pub status_code: u16,
+    #[schema(example = "Record not found")]
+    pub message: String,
+    #[schema(value_type = Object, example = json!({"error_code": "NOT_FOUND"}))]
+    pub details: ErrorDetails,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct InternalErrorResponse {
+    #[schema(example = "error")]
+    pub status: &'static str,
+    #[schema(example = 500)]
+    pub status_code: u16,
+    #[schema(example = "Something went wrong")]
+    pub message: String,
+    #[schema(value_type = Object, example = json!({"error_code": "INTERNAL_SERVER_ERROR"}))]
+    pub details: ErrorDetails,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ValidationErrorResponse {
+    #[schema(example = "error")]
+    pub status: &'static str,
+    #[schema(example = 422)]
+    pub status_code: u16,
+    #[schema(example = "Validation failed")]
+    pub message: String,
+    #[schema(
+        value_type = Object,
+        example = json!({
+            "error_code": "VALIDATION_ERROR",
+            "fields": {
+                "email": "Invalid email format"
+            }
+        })
+    )]
+    pub details: ErrorDetails,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ConflictErrorResponse {
+    #[schema(example = "error")]
+    pub status: &'static str,
+    #[schema(example = 409)]
+    pub status_code: u16,
+    #[schema(example = "Email or phone already registered")]
+    pub message: String,
+    #[schema(
+        value_type = Object,
+        example = json!({
+            "error_code": "CONFLICT"
+        })
+    )]
+    pub details: ErrorDetails,
+}
+
 #[derive(Debug, Serialize)]
 pub enum AppError {
     BadRequest(String),

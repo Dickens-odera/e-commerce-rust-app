@@ -15,7 +15,11 @@ use crate::constants::{
 };
 use crate::queries::USER_REGISTRATION_QUERY;
 
-use crate::error::{AppError, AppJson, AppResult, ErrorResponse, ValidatedJson, require};
+use crate::error::{
+    AppError, AppJson, AppResult, ConflictErrorResponse, ErrorResponse, InternalErrorResponse,
+    UnauthorizedErrorResponse, ValidatedJson, ValidationErrorResponse, require,
+};
+
 use crate::models::{
     ChangePasswordInput, EmailVerificationRequest, LoginIput, LoginResponse, NameUpdateInput, User,
     UserSignUpRequest,
@@ -74,7 +78,7 @@ async fn issue_session(
     responses(
         (status = 200, description = "Login successful (sets HTTP-only refresh cookie and returns access token)", body = ApiResponse<LoginResponse>),
         (status = 400, description = "Incorrect email or password", body = ErrorResponse),
-        (status = 500, description = "Internal server error", body = ErrorResponse)
+        (status = 500, description = "Internal server error", body = InternalErrorResponse)
     )
 )]
 pub async fn login(
@@ -114,8 +118,8 @@ pub async fn login(
     tag = "Auth",
     responses(
         (status = 200, description = "Token refreshed (rotates refresh cookie and returns new access token)", body = ApiResponse<LoginResponse>),
-        (status = 401, description = "Missing, expired, or revoked refresh token cookie", body = ErrorResponse),
-        (status = 500, description = "Internal server error", body = ErrorResponse)
+        (status = 401, description = "Missing, expired, or revoked refresh token cookie", body = UnauthorizedErrorResponse),
+        (status = 500, description = "Internal server error", body = InternalErrorResponse)
     )
 )]
 pub async fn refresh(
@@ -202,8 +206,8 @@ pub async fn refresh(
     security(("bearer_auth" = [])),
     responses(
         (status = 200, description = "Logged out successfully (revokes token family and clears refresh cookie)", body = EmptyResponse),
-        (status = 401, description = "Unauthorized", body = ErrorResponse),
-        (status = 500, description = "Internal server error", body = ErrorResponse)
+        (status = 401, description = "Unauthorized", body = UnauthorizedErrorResponse),
+        (status = 500, description = "Internal server error", body = InternalErrorResponse)
     )
 )]
 pub async fn logout(
@@ -249,9 +253,9 @@ pub async fn logout(
     responses(
         (status = 201, description = "Account created successfully", body = ApiResponse<LoginResponse>),
         (status = 400, description = "Malformed JSON payload", body = ErrorResponse),
-        (status = 409, description = "Email or phone already registered", body = ErrorResponse),
-        (status = 422, description = "Validation failed", body = ErrorResponse),
-        (status = 500, description = "Internal server error", body = ErrorResponse)
+        (status = 409, description = "Email or phone already registered", body = ConflictErrorResponse),
+        (status = 422, description = "Validation failed", body = ValidationErrorResponse),
+        (status = 500, description = "Internal server error", body = InternalErrorResponse)
     )
 )]
 pub async fn register_with_auto_login(
@@ -315,8 +319,8 @@ pub async fn verify_email() {}
     security(("bearer_auth" = [])),
     responses(
         (status = 200, description = "User profile retrieved successfully", body = ApiResponse<User>),
-        (status = 401, description = "Unauthorized", body = ErrorResponse),
-        (status = 500, description = "Internal server error", body = ErrorResponse)
+        (status = 401, description = "Unauthorized", body = UnauthorizedErrorResponse),
+        (status = 500, description = "Internal server error", body = InternalErrorResponse)
     )
 )]
 pub async fn me(State(state): State<AppState>, user: AuthUser) -> AppResult<ApiResponse<User>> {
@@ -336,9 +340,9 @@ pub async fn me(State(state): State<AppState>, user: AuthUser) -> AppResult<ApiR
     responses(
         (status = 200, description = "User profile name updated successfully", body = ApiResponse<User>),
         (status = 400, description = "Malformed JSON payload", body = ErrorResponse),
-        (status = 401, description = "Unauthorized", body = ErrorResponse),
-        (status = 422, description = "Validation failed (Name is required)", body = ErrorResponse),
-        (status = 500, description = "Internal server error", body = ErrorResponse)
+        (status = 401, description = "Unauthorized", body = UnauthorizedErrorResponse),
+        (status = 422, description = "Validation failed (Name is required)", body = ValidationErrorResponse),
+        (status = 500, description = "Internal server error", body = InternalErrorResponse)
     )
 )]
 pub async fn update_name(
@@ -371,8 +375,8 @@ pub async fn update_name(
     responses(
         (status = 200, description = "Password changed successfully (revokes active sessions and clears refresh cookie)", body = EmptyResponse),
         (status = 400, description = "Current password is incorrect or new password is under 8 characters", body = ErrorResponse),
-        (status = 401, description = "Unauthorized", body = ErrorResponse),
-        (status = 500, description = "Internal server error", body = ErrorResponse)
+        (status = 401, description = "Unauthorized", body = UnauthorizedErrorResponse),
+        (status = 500, description = "Internal server error", body = InternalErrorResponse)
     )
 )]
 pub async fn change_password(

@@ -5,7 +5,9 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::auth::AuthUser;
 use crate::constants::CACHE_TTL_SEC;
-use crate::error::{AppResult, ErrorResponse};
+use crate::error::{
+    AppResult, ForbiddenErrorResponse, InternalErrorResponse, UnauthorizedErrorResponse,
+};
 use crate::models::CustomerWithOrders;
 use crate::queries::ALL_CUSTOMERS_WITH_ORDERS_QUERY;
 use crate::response::ApiResponse;
@@ -18,9 +20,9 @@ use crate::state::AppState;
     security(("bearer_auth" = [])),
     responses(
         (status = 200, description = "Customers list retrieved successfully", body = ApiResponse<Vec<CustomerWithOrders>>),
-        (status = 401, description = "Unauthorized", body = ErrorResponse),
-        (status = 403, description = "Forbidden", body = ErrorResponse),
-        (status = 500, description = "Internal server error", body = ErrorResponse)
+        (status = 401, description = "Unauthorized", body = UnauthorizedErrorResponse),
+        (status = 403, description = "Forbidden", body = ForbiddenErrorResponse),
+        (status = 500, description = "Internal server error", body = InternalErrorResponse)
     )
 )]
 pub async fn list_customers(

@@ -6,7 +6,11 @@ use deadpool_redis::redis::AsyncCommands;
 use sqlx::AssertSqlSafe;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
-use crate::error::{AppError, AppJson, AppResult, ErrorResponse, require};
+use crate::error::{
+    AppError, AppJson, AppResult, ErrorResponse, ForbiddenErrorResponse, InternalErrorResponse,
+    NotFoundErrorResponse, UnauthorizedErrorResponse, ValidationErrorResponse, require,
+};
+
 use crate::response::{ApiResponse, EmptyResponse};
 
 use crate::auth::AuthUser;
@@ -29,9 +33,9 @@ use crate::state::AppState;
     security(("bearer_auth" = [])),
     responses(
         (status = 200, description = "Orders retrieved successfully (scoped by admin, vendor, or customer role)", body = ApiResponse<Vec<OrderDetails>>),
-        (status = 401, description = "Unauthorized", body = ErrorResponse),
-        (status = 403, description = "Forbidden", body = ErrorResponse),
-        (status = 500, description = "Internal server error", body = ErrorResponse)
+        (status = 401, description = "Unauthorized", body = UnauthorizedErrorResponse),
+        (status = 403, description = "Forbidden", body = ForbiddenErrorResponse),
+        (status = 500, description = "Internal server error", body = InternalErrorResponse)
     )
 )]
 pub async fn list_orders(
@@ -94,10 +98,10 @@ pub async fn list_orders(
     responses(
         (status = 201, description = "Order created successfully", body = ApiResponse<OrderDetails>),
         (status = 400, description = "Product out of stock or owned by requester", body = ErrorResponse),
-        (status = 401, description = "Unauthorized", body = ErrorResponse),
-        (status = 404, description = "Item not found", body = ErrorResponse),
-        (status = 422, description = "Validation failed", body = ErrorResponse),
-        (status = 500, description = "Internal server error", body = ErrorResponse)
+        (status = 401, description = "Unauthorized", body = UnauthorizedErrorResponse),
+        (status = 404, description = "Item not found", body = NotFoundErrorResponse),
+        (status = 422, description = "Validation failed", body = ValidationErrorResponse),
+        (status = 500, description = "Internal server error", body = InternalErrorResponse)
     )
 )]
 pub async fn create_order(
@@ -153,10 +157,10 @@ pub async fn create_order(
     ),
     responses(
         (status = 200, description = "Order details retrieved successfully", body = ApiResponse<OrderDetails>),
-        (status = 401, description = "Unauthorized", body = ErrorResponse),
-        (status = 403, description = "Forbidden", body = ErrorResponse),
-        (status = 404, description = "Order not found", body = ErrorResponse),
-        (status = 500, description = "Internal server error", body = ErrorResponse)
+        (status = 401, description = "Unauthorized", body = UnauthorizedErrorResponse),
+        (status = 403, description = "Forbidden", body = ForbiddenErrorResponse),
+        (status = 404, description = "Order not found", body = NotFoundErrorResponse),
+        (status = 500, description = "Internal server error", body = InternalErrorResponse)
     )
 )]
 pub async fn get_order_by_id(
@@ -225,10 +229,10 @@ pub async fn get_order_by_id(
     responses(
         (status = 200, description = "Order cancelled successfully", body = ApiResponse<OrderDetails>),
         (status = 400, description = "Order cannot be cancelled in its current status", body = ErrorResponse),
-        (status = 401, description = "Unauthorized", body = ErrorResponse),
-        (status = 403, description = "Forbidden", body = ErrorResponse),
-        (status = 404, description = "Order not found", body = ErrorResponse),
-        (status = 500, description = "Internal server error", body = ErrorResponse)
+        (status = 401, description = "Unauthorized", body = UnauthorizedErrorResponse),
+        (status = 403, description = "Forbidden", body = ForbiddenErrorResponse),
+        (status = 404, description = "Order not found", body = NotFoundErrorResponse),
+        (status = 500, description = "Internal server error", body = InternalErrorResponse)
     )
 )]
 pub async fn cancel_order(
@@ -296,10 +300,10 @@ pub async fn cancel_order(
     ),
     responses(
         (status = 200, description = "Order deleted successfully", body = EmptyResponse),
-        (status = 401, description = "Unauthorized", body = ErrorResponse),
-        (status = 403, description = "Forbidden", body = ErrorResponse),
-        (status = 404, description = "Order not found", body = ErrorResponse),
-        (status = 500, description = "Internal server error", body = ErrorResponse)
+        (status = 401, description = "Unauthorized", body = UnauthorizedErrorResponse),
+        (status = 403, description = "Forbidden", body = ForbiddenErrorResponse),
+        (status = 404, description = "Order not found", body = NotFoundErrorResponse),
+        (status = 500, description = "Internal server error", body = InternalErrorResponse)
     )
 )]
 pub async fn delete_order(
@@ -325,10 +329,10 @@ pub async fn delete_order(
     responses(
         (status = 200, description = "Order updated successfully", body = ApiResponse<OrderDetails>),
         (status = 400, description = "Bad request", body = ErrorResponse),
-        (status = 401, description = "Unauthorized", body = ErrorResponse),
-        (status = 403, description = "Forbidden", body = ErrorResponse),
-        (status = 404, description = "Order not found", body = ErrorResponse),
-        (status = 500, description = "Internal server error", body = ErrorResponse)
+        (status = 401, description = "Unauthorized", body = UnauthorizedErrorResponse),
+        (status = 403, description = "Forbidden", body = ForbiddenErrorResponse),
+        (status = 404, description = "Order not found", body = NotFoundErrorResponse),
+        (status = 500, description = "Internal server error", body = InternalErrorResponse)
     )
 )]
 pub async fn update_order(
@@ -375,10 +379,10 @@ pub async fn accept_order(
     responses(
         (status = 200, description = "Order dispute initiated successfully", body = ApiResponse<OrderDetails>),
         (status = 400, description = "Dispute cannot be initiated for this order status", body = ErrorResponse),
-        (status = 401, description = "Unauthorized", body = ErrorResponse),
-        (status = 403, description = "Forbidden", body = ErrorResponse),
-        (status = 404, description = "Order not found", body = ErrorResponse),
-        (status = 500, description = "Internal server error", body = ErrorResponse)
+        (status = 401, description = "Unauthorized", body = UnauthorizedErrorResponse),
+        (status = 403, description = "Forbidden", body = ForbiddenErrorResponse),
+        (status = 404, description = "Order not found", body = NotFoundErrorResponse),
+        (status = 500, description = "Internal server error", body = InternalErrorResponse)
     )
 )]
 pub async fn initiate_order_dispute(
@@ -400,10 +404,10 @@ pub async fn initiate_order_dispute(
     responses(
         (status = 200, description = "Order completed successfully", body = EmptyResponse),
         (status = 400, description = "Order cannot be completed in its current status", body = ErrorResponse),
-        (status = 401, description = "Unauthorized", body = ErrorResponse),
-        (status = 403, description = "Forbidden", body = ErrorResponse),
-        (status = 404, description = "Order not found", body = ErrorResponse),
-        (status = 500, description = "Internal server error", body = ErrorResponse)
+        (status = 401, description = "Unauthorized", body = UnauthorizedErrorResponse),
+        (status = 403, description = "Forbidden", body = ForbiddenErrorResponse),
+        (status = 404, description = "Order not found", body = NotFoundErrorResponse),
+        (status = 500, description = "Internal server error", body = InternalErrorResponse)
     )
 )]
 pub async fn complete_order(

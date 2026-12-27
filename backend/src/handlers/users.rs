@@ -4,7 +4,12 @@ use axum::{
 };
 use sqlx::AssertSqlSafe;
 
-use crate::error::{AppError, AppJson, AppResult, ErrorResponse, one_of, require};
+use crate::error::{
+    AppError, AppJson, AppResult, ConflictErrorResponse, ErrorResponse, ForbiddenErrorResponse,
+    InternalErrorResponse, NotFoundErrorResponse, UnauthorizedErrorResponse,
+    ValidationErrorResponse, one_of, require,
+};
+
 use crate::response::{ApiResponse, EmptyResponse};
 use utoipa_axum::{router::OpenApiRouter, routes};
 
@@ -21,8 +26,8 @@ use crate::constants::USER_COLUMNS;
     security(("bearer_auth" = [])),
     responses(
         (status = 200, description = "Users list retrieved successfully", body = ApiResponse<Vec<User>>),
-        (status = 401, description = "Unauthorized", body = ErrorResponse),
-        (status = 500, description = "Internal server error", body = ErrorResponse)
+        (status = 401, description = "Unauthorized", body = UnauthorizedErrorResponse),
+        (status = 500, description = "Internal server error", body = InternalErrorResponse)
     )
 )]
 pub async fn list(
@@ -48,11 +53,11 @@ pub async fn list(
     responses(
         (status = 201, description = "User created successfully", body = ApiResponse<User>),
         (status = 400, description = "Bad request (e.g., malformed JSON or short password)", body = ErrorResponse),
-        (status = 401, description = "Unauthorized", body = ErrorResponse),
-        (status = 403, description = "Admin role required", body = ErrorResponse),
-        (status = 409, description = "User already exists", body = ErrorResponse),
-        (status = 422, description = "Validation failed", body = ErrorResponse),
-        (status = 500, description = "Internal server error", body = ErrorResponse)
+        (status = 401, description = "Unauthorized", body = UnauthorizedErrorResponse),
+        (status = 403, description = "Admin role required", body = ForbiddenErrorResponse),
+        (status = 409, description = "User already exists", body = ConflictErrorResponse),
+        (status = 422, description = "Validation failed", body = ValidationErrorResponse),
+        (status = 500, description = "Internal server error", body = InternalErrorResponse)
     )
 )]
 pub async fn create(
@@ -101,10 +106,10 @@ pub async fn create(
     responses(
         (status = 200, description = "User deleted successfully", body = EmptyResponse),
         (status = 400, description = "Cannot delete self", body = ErrorResponse),
-        (status = 401, description = "Unauthorized", body = ErrorResponse),
-        (status = 403, description = "Admin role required", body = ErrorResponse),
-        (status = 404, description = "User not found", body = ErrorResponse),
-        (status = 500, description = "Internal server error", body = ErrorResponse)
+        (status = 401, description = "Unauthorized", body = UnauthorizedErrorResponse),
+        (status = 403, description = "Admin role required", body = ForbiddenErrorResponse),
+        (status = 404, description = "User not found", body = NotFoundErrorResponse),
+        (status = 500, description = "Internal server error", body = InternalErrorResponse)
     )
 )]
 pub async fn delete(
@@ -143,10 +148,10 @@ pub async fn delete(
     ),
     responses(
         (status = 200, description = "User detail retrieved successfully", body = ApiResponse<User>),
-        (status = 401, description = "Unauthorized", body = ErrorResponse),
-        (status = 403, description = "Forbidden", body = ErrorResponse),
-        (status = 404, description = "User not found", body = ErrorResponse),
-        (status = 500, description = "Internal server error", body = ErrorResponse)
+        (status = 401, description = "Unauthorized", body = UnauthorizedErrorResponse),
+        (status = 403, description = "Forbidden", body = ForbiddenErrorResponse),
+        (status = 404, description = "User not found", body = NotFoundErrorResponse),
+        (status = 500, description = "Internal server error", body = InternalErrorResponse)
     )
 )]
 pub async fn user_detail(
