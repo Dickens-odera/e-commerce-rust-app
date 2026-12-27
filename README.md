@@ -142,3 +142,23 @@ Infrastructure is declared in `render.yaml` with `autoDeploy: false`, so pushes 
 1. **Quality and security gates:** `cargo fmt --check`, `cargo clippy -- -W warnings`, and `cargo deny check advisories bans` catch formatting drift, lints, and vulnerable or banned crates.
 2. **Integration tests:** `cargo test --all` runs against ephemeral PostgreSQL 16 and Redis 7 containers.
 3. **Secret sync and deploy:** Production secrets are synced via the Render REST API, then a zero-downtime deployment is triggered and verified against `/api/v1/health`.
+
+### Why these stages matter
+
+#### 1. Quality and security gates
+
+These are fast checks that catch problems before the slower test stage and before anything reaches production.
+
+- **`cargo fmt --check`** fails if code isn't formatted to the Rust standard. Reviews and diffs stay focused on behavior instead of style.
+- **`cargo clippy -- -W warnings`** flags common mistakes, unidiomatic code and avoidable overhead. With `-W`, warnings are reported but don't fail the build.
+- **`cargo deny check advisories bans`** checks the dependency tree against known security advisories and a list of banned crates. This matters for a service that handles passwords and session tokens, where a flaw in a dependency is a flaw in the API.
+
+#### 2. Integration tests
+
+The hardest guarantees in this API depend on how real databases behave. Mocks can't reproduce row locks, transaction rollbacks or cache expiry, so `cargo test --all` runs against real PostgreSQL 16 and Redis 7 instances. Starting them fresh for each run prevents leftover data from hiding or causing failures.
+
+#### 3. Secret sync and deploy
+
+- **Secret sync** keeps GitHub Actions secrets as the single source for production configuration, which reduces manual edits and drift. Credentials stay out of the repository.
+- **Zero-downtime deployment** keeps the previous version serving traffic until the new one is healthy, so a release doesn't interrupt checkouts.
+- **Health verification** confirms that the deployed API responds and can reach PostgreSQL. It doesn't check Redis, so cache problems need separate monitoring.
