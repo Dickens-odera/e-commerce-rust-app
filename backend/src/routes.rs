@@ -46,7 +46,11 @@ impl Modify for SecurityAddon {
     info(
         title = "E-Commerce Rust API",
         version = "1.0.0",
-        description = "Documentaion for an e-commerce backend API built with Rust and Axum"
+        description = "Documentaion for an e-commerce backend API built with Rust and Axum",
+        license(
+            name = "MIT",
+            identifier = "MIT"
+        )
     ),
     modifiers(&SecurityAddon),
     tags(
