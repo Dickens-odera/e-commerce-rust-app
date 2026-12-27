@@ -1,6 +1,12 @@
 # E-Commerce Core API
 
-**Rust · Axum · PostgreSQL · Redis**
+<p align="center">
+  <img src="https://img.shields.io/badge/Rust-000000?style=for-the-badge&logo=rust&logoColor=white" alt="Rust" height="40">
+  <img src="https://img.shields.io/badge/Axum-7C3AED?style=for-the-badge&logo=rust&logoColor=white" alt="Axum" height="40">
+  <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL" height="40">
+  <img src="https://img.shields.io/badge/Redis-FF4438?style=for-the-badge&logo=redis&logoColor=white" alt="Redis" height="40">
+  <img src="https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker" height="40">
+</p>
 
 A production-grade, asynchronous e-commerce backend built around strict transactional data integrity, hardened session security, resilient caching, and test-gated cloud deployment.
 
