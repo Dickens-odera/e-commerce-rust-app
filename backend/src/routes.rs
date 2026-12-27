@@ -4,7 +4,6 @@ use axum::{
         HeaderValue, Method,
         header::{AUTHORIZATION, CONTENT_TYPE},
     },
-    routing::{get, patch, post},
 };
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
 use utoipa::{
@@ -33,10 +32,10 @@ impl Modify for SecurityAddon {
                 "bearer_auth",
                 SecurityScheme::Http(
                     HttpBuilder::new()
-                    .scheme(HttpAuthScheme::Bearer)
-                    .bearer_format("JWT")
-                    .build(),
-                )
+                        .scheme(HttpAuthScheme::Bearer)
+                        .bearer_format("JWT")
+                        .build(),
+                ),
             );
         }
     }
@@ -76,54 +75,22 @@ pub fn router(state: AppState) -> Router {
         .allow_headers([AUTHORIZATION, CONTENT_TYPE])
         .allow_credentials(true);
 
-    let _api = OpenApiRouter::new()
+    //Merge all modular domain routers
+    let api = OpenApiRouter::new()
         .merge(health::router())
-        .merge(users::router());
+        .merge(auth::router())
+        .merge(users::router())
+        .merge(items::router())
+        .merge(orders::router());
 
-    let api = Router::new()
-        // API Health
-        .route("/health", get(health::health))
-        // Auth & Session Management
-        .route("/auth/login", post(auth::login))
-        .route("/auth/refresh", post(auth::refresh))
-        .route("/auth/logout", post(auth::logout))
-        .route("/auth/me", get(auth::me).put(auth::update_name))
-        .route("/auth/password", patch(auth::change_password))
-        // Account Setup
-        .route("/auth/register", post(auth::register_with_auto_login))
-        // Users
-        .route("/users", get(users::list).post(users::create))
-        // Remove a User with their ID
-        .route("/users/{id}", get(users::user_detail).delete(users::delete))
-        // Items (Products)
-        .route("/products", get(items::list_items).post(items::create_item))
-        .route(
-            "/products/{id}",
-            get(items::get_item_by_id)
-                .delete(items::delete_item)
-                .patch(items::update_item),
-        )
-        // Product Orders
-        .route(
-            "/orders",
-            get(orders::list_orders).post(orders::create_order),
-        )
-        .route(
-            "/orders/{id}",
-            get(orders::get_order_by_id)
-                .delete(orders::delete_order)
-                .patch(orders::update_order),
-        )
-        .route("/orders/{id}/accept", patch(orders::accept_order))
-        .route("/orders/{id}/complete", patch(orders::complete_order))
-        .route(
-            "/orders/{id}/dispute/initiate",
-            patch(orders::initiate_order_dispute),
-        )
-        .route("/orders/{id}/cancel", patch(orders::cancel_order));
+    //Nest under /api/v1 and extract both the Axum Router and OpenApi spec
+    let (router, open_api_spec) = OpenApiRouter::with_openapi(ApiDoc::openapi())
+        .nest(&format!("/api/{API_VERSION}"), api)
+        .split_for_parts();
 
-    Router::new()
-        .nest(&format!("/api/{API_VERSION}"), api) // every route must start with the /api prefix e.g /api/v1/health
+    //Attach Swagger UI, middleware layers, and AppState
+    router
+        .merge(SwaggerUi::new("/swagger-ui").url("/api-docs/openapi.json", open_api_spec))
         .layer(cors)
         .layer(TraceLayer::new_for_http())
         .with_state(state)

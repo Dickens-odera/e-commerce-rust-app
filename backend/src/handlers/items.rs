@@ -1,5 +1,5 @@
-use crate::error::{AppError, AppJson, AppResult, require};
-use crate::response::ApiResponse;
+use crate::error::{AppError, AppJson, AppResult, ErrorResponse, require};
+use crate::response::{ApiResponse, EmptyResponse};
 use axum::{
     extract::{Path, State},
     http::StatusCode,
@@ -8,6 +8,7 @@ use sqlx::AssertSqlSafe;
 
 use deadpool_redis::Pool as RedisPool;
 use deadpool_redis::redis::{AsyncCommands, pipe};
+use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::auth::AuthUser;
 use crate::models::{Item, ItemRequestInput, ItemUpdateRequest};
@@ -17,6 +18,21 @@ use crate::constants::{CACHE_TTL_SEC, IN_STOCK, ITEM_COLUMNS};
 
 use crate::queries::PRODUCT_UPDATE_QUERY;
 
+#[utoipa::path(
+    post,
+    path = "/products",
+    tag = "Products",
+    security(("bearer_auth" = [])),
+    request_body = ItemRequestInput,
+    responses(
+        (status = 201, description = "Product created successfully", body = ApiResponse<Item>),
+        (status = 400, description = "Malformed JSON payload", body = ErrorResponse),
+        (status = 401, description = "Unauthorized", body = ErrorResponse),
+        (status = 403, description = "Admin or vendor role required", body = ErrorResponse),
+        (status = 422, description = "Validation failed", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
+    )
+)]
 pub async fn create_item(
     State(state): State<AppState>,
     user: AuthUser,
@@ -62,6 +78,17 @@ pub async fn create_item(
     Ok(ApiResponse::created("Product created successfully", item))
 }
 
+#[utoipa::path(
+    get,
+    path = "/products",
+    tag = "Products",
+    security(("bearer_auth" = [])),
+    responses(
+        (status = 200, description = "Products list retrieved successfully", body = ApiResponse<Vec<Item>>),
+        (status = 401, description = "Unauthorized", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
+    )
+)]
 pub async fn list_items(
     State(state): State<AppState>,
     _user: AuthUser,
@@ -99,6 +126,22 @@ pub async fn list_items(
     ))
 }
 
+#[utoipa::path(
+    get,
+    path = "/products/{id}",
+    tag = "Products",
+    security(("bearer_auth" = [])),
+    params(
+        ("id" = i64, Path, description = "Product ID")
+    ),
+    responses(
+        (status = 200, description = "Product detail retrieved successfully", body = ApiResponse<Item>),
+        (status = 401, description = "Unauthorized", body = ErrorResponse),
+        (status = 403, description = "Forbidden", body = ErrorResponse),
+        (status = 404, description = "Item not found", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
+    )
+)]
 pub async fn get_item_by_id(
     State(state): State<AppState>,
     user: AuthUser,
@@ -140,6 +183,22 @@ pub async fn get_item_by_id(
     ))
 }
 
+#[utoipa::path(
+    delete,
+    path = "/products/{id}",
+    tag = "Products",
+    security(("bearer_auth" = [])),
+    params(
+        ("id" = i64, Path, description = "Product ID to delete")
+    ),
+    responses(
+        (status = 200, description = "Product deleted successfully", body = EmptyResponse),
+        (status = 401, description = "Unauthorized", body = ErrorResponse),
+        (status = 403, description = "Forbidden", body = ErrorResponse),
+        (status = 404, description = "Product not found", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
+    )
+)]
 pub async fn delete_item(
     State(state): State<AppState>,
     user: AuthUser,
@@ -165,6 +224,24 @@ pub async fn delete_item(
     ))
 }
 
+#[utoipa::path(
+    patch,
+    path = "/products/{id}",
+    tag = "Products",
+    security(("bearer_auth" = [])),
+    params(
+        ("id" = i64, Path, description = "Product ID to update")
+    ),
+    request_body = ItemUpdateRequest,
+    responses(
+        (status = 200, description = "Product updated successfully", body = EmptyResponse),
+        (status = 400, description = "Missing fields for product update", body = ErrorResponse),
+        (status = 401, description = "Unauthorized", body = ErrorResponse),
+        (status = 403, description = "Forbidden", body = ErrorResponse),
+        (status = 404, description = "Product not found", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
+    )
+)]
 pub async fn update_item(
     State(state): State<AppState>,
     Path(id): Path<i64>,
@@ -213,6 +290,12 @@ pub async fn update_item(
         StatusCode::OK,
         "Product updated successfully",
     ))
+}
+
+pub fn router() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(list_items, create_item))
+        .routes(routes!(get_item_by_id, delete_item, update_item))
 }
 
 pub async fn invalidate_products_cache(redis: &RedisPool, item_id: Option<i64>) {

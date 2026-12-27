@@ -339,7 +339,6 @@ pub async fn update_order(
     todo!()
 }
 
-
 #[utoipa::path(
     patch,
     path = "/orders/{id}/accept",

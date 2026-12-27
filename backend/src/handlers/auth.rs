@@ -2,6 +2,7 @@ use axum::{extract::State, http::StatusCode};
 use axum_extra::extract::CookieJar;
 use sqlx::AssertSqlSafe;
 use time::{Duration, OffsetDateTime};
+use utoipa_axum::{router::OpenApiRouter, routes};
 use uuid::Uuid;
 
 use crate::auth::{
@@ -14,12 +15,12 @@ use crate::constants::{
 };
 use crate::queries::USER_REGISTRATION_QUERY;
 
-use crate::error::{AppError, AppJson, AppResult, ValidatedJson, require};
+use crate::error::{AppError, AppJson, AppResult, ErrorResponse, ValidatedJson, require};
 use crate::models::{
     ChangePasswordInput, EmailVerificationRequest, LoginIput, LoginResponse, NameUpdateInput, User,
     UserSignUpRequest,
 };
-use crate::response::ApiResponse;
+use crate::response::{ApiResponse, EmptyResponse};
 use crate::state::AppState;
 
 #[derive(sqlx::FromRow)]
@@ -65,6 +66,17 @@ async fn issue_session(
     Ok((jar, access_token))
 }
 
+#[utoipa::path(
+    post,
+    path = "/auth/login",
+    tag = "Auth",
+    request_body = LoginIput,
+    responses(
+        (status = 200, description = "Login successful (sets HTTP-only refresh cookie and returns access token)", body = ApiResponse<LoginResponse>),
+        (status = 400, description = "Incorrect email or password", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
+    )
+)]
 pub async fn login(
     State(state): State<AppState>,
     jar: CookieJar,
@@ -96,6 +108,16 @@ pub async fn login(
     ))
 }
 
+#[utoipa::path(
+    post,
+    path = "/auth/refresh",
+    tag = "Auth",
+    responses(
+        (status = 200, description = "Token refreshed (rotates refresh cookie and returns new access token)", body = ApiResponse<LoginResponse>),
+        (status = 401, description = "Missing, expired, or revoked refresh token cookie", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
+    )
+)]
 pub async fn refresh(
     State(state): State<AppState>,
     jar: CookieJar,
@@ -173,6 +195,17 @@ pub async fn refresh(
     ))
 }
 
+#[utoipa::path(
+    post,
+    path = "/auth/logout",
+    tag = "Auth",
+    security(("bearer_auth" = [])),
+    responses(
+        (status = 200, description = "Logged out successfully (revokes token family and clears refresh cookie)", body = EmptyResponse),
+        (status = 401, description = "Unauthorized", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
+    )
+)]
 pub async fn logout(
     State(state): State<AppState>,
     user: AuthUser,
@@ -208,6 +241,19 @@ pub async fn logout(
     ))
 }
 
+#[utoipa::path(
+    post,
+    path = "/auth/register",
+    tag = "Auth",
+    request_body = UserSignUpRequest,
+    responses(
+        (status = 201, description = "Account created successfully", body = ApiResponse<LoginResponse>),
+        (status = 400, description = "Malformed JSON payload", body = ErrorResponse),
+        (status = 409, description = "Email or phone already registered", body = ErrorResponse),
+        (status = 422, description = "Validation failed", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
+    )
+)]
 pub async fn register_with_auto_login(
     State(state): State<AppState>,
     jar: CookieJar,
@@ -262,6 +308,17 @@ pub async fn send_email_verification_request(
 
 pub async fn verify_email() {}
 
+#[utoipa::path(
+    get,
+    path = "/auth/me",
+    tag = "Auth",
+    security(("bearer_auth" = [])),
+    responses(
+        (status = 200, description = "User profile retrieved successfully", body = ApiResponse<User>),
+        (status = 401, description = "Unauthorized", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
+    )
+)]
 pub async fn me(State(state): State<AppState>, user: AuthUser) -> AppResult<ApiResponse<User>> {
     let current_user = find_user(&state, user.user_id).await?;
     Ok(ApiResponse::ok(
@@ -270,6 +327,20 @@ pub async fn me(State(state): State<AppState>, user: AuthUser) -> AppResult<ApiR
     ))
 }
 
+#[utoipa::path(
+    put,
+    path = "/auth/me",
+    tag = "Auth",
+    security(("bearer_auth" = [])),
+    request_body = NameUpdateInput,
+    responses(
+        (status = 200, description = "User profile name updated successfully", body = ApiResponse<User>),
+        (status = 400, description = "Malformed JSON payload", body = ErrorResponse),
+        (status = 401, description = "Unauthorized", body = ErrorResponse),
+        (status = 422, description = "Validation failed (Name is required)", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
+    )
+)]
 pub async fn update_name(
     State(state): State<AppState>,
     user: AuthUser,
@@ -291,6 +362,19 @@ pub async fn update_name(
     ))
 }
 
+#[utoipa::path(
+    patch,
+    path = "/auth/password",
+    tag = "Auth",
+    security(("bearer_auth" = [])),
+    request_body = ChangePasswordInput,
+    responses(
+        (status = 200, description = "Password changed successfully (revokes active sessions and clears refresh cookie)", body = EmptyResponse),
+        (status = 400, description = "Current password is incorrect or new password is under 8 characters", body = ErrorResponse),
+        (status = 401, description = "Unauthorized", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
+    )
+)]
 pub async fn change_password(
     State(state): State<AppState>,
     user: AuthUser,
@@ -356,6 +440,16 @@ pub async fn change_password(
         jar,
         ApiResponse::empty(StatusCode::OK, "Password changed successfully"),
     ))
+}
+
+pub fn router() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(login))
+        .routes(routes!(refresh))
+        .routes(routes!(logout))
+        .routes(routes!(me, update_name))
+        .routes(routes!(change_password))
+        .routes(routes!(register_with_auto_login))
 }
 
 async fn find_user(state: &AppState, id: i64) -> AppResult<User> {
