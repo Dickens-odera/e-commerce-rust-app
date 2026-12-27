@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use sqlx::types::Json;
 use sqlx::{FromRow, Row, postgres::PgRow};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
@@ -65,7 +66,7 @@ pub struct OrderRequest {
 }
 
 //users
-#[derive(Serialize, sqlx::FromRow, ToSchema)]
+#[derive(Debug, Serialize, Deserialize, sqlx::FromRow, ToSchema)]
 pub struct User {
     pub id: i64,
     pub name: String,
@@ -226,4 +227,22 @@ impl<'r> FromRow<'r, PgRow> for OrderDetails {
             },
         })
     }
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct CustomerOrderDetails {
+    pub id: i64,
+    pub status: String,
+    pub created_at: OffsetDateTime,
+    pub updated_at: Option<OffsetDateTime>,
+    pub item: ItemSummary,
+}
+
+#[derive(Debug, Serialize, Deserialize, sqlx::FromRow, ToSchema)]
+pub struct CustomerWithOrders {
+    #[serde(flatten)]
+    #[sqlx(flatten)]
+    pub customer: User,
+    #[schema(value_type = Vec<CustomerOrderDetails>)]
+    pub orders: Json<Vec<CustomerOrderDetails>>,
 }

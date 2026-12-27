@@ -170,3 +170,53 @@ pub static USER_REGISTRATION_QUERY: LazyLock<String> = LazyLock::new(|| {
         "
     )
 });
+
+pub static ALL_CUSTOMERS_WITH_ORDERS_QUERY: LazyLock<String> = LazyLock::new(|| {
+    "SELECT \
+        u.id, \
+        u.name, \
+        u.email, \
+        u.phone, \
+        u.role, \
+        u.created_at, \
+        COALESCE( \
+            json_agg( \
+                json_build_object( \
+                    'id', o.id, \
+                    'status', o.status, \
+                    'created_at', o.created_at, \
+                    'updated_at', o.updated_at, \
+                    'item', json_build_object( \
+                        'id', i.id, \
+                        'title', i.title, \
+                        'price', i.price, \
+                        'description', i.description, \
+                        'availability', i.availability, \
+                        'quantity', i.quantity, \
+                        'created_at', i.created_at, \
+                        'updated_at', i.updated_at, \
+                        'vendor', CASE \
+                            WHEN v.id IS NOT NULL THEN json_build_object( \
+                                'id', v.id, \
+                                'name', v.name, \
+                                'email', v.email, \
+                                'phone', v.phone, \
+                                'created_at', v.created_at, \
+                                'updated_at', v.updated_at \
+                            ) \
+                            ELSE NULL \
+                        END \
+                    ) \
+                ) ORDER BY o.created_at DESC \
+            ) FILTER (WHERE o.id IS NOT NULL), \
+            '[]'::json \
+        ) AS orders \
+     FROM users u \
+     LEFT JOIN orders o ON o.customer_id = u.id \
+     LEFT JOIN items i ON o.item_id = i.id \
+     LEFT JOIN users v ON i.vendor_id = v.id \
+     WHERE u.role = 'customer' \
+     GROUP BY u.id \
+     ORDER BY u.created_at DESC"
+        .to_string()
+});

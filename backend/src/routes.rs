@@ -16,6 +16,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_swagger_ui::SwaggerUi;
 
 use crate::handlers::auth;
+use crate::handlers::customers;
 use crate::handlers::health;
 use crate::handlers::items;
 use crate::handlers::orders;
@@ -115,7 +116,8 @@ pub fn router(state: AppState) -> Router {
         .merge(auth::router())
         .merge(users::router())
         .merge(items::router())
-        .merge(orders::router());
+        .merge(orders::router())
+        .merge(customers::router());
 
     //Nest under /api/v1 and extract both the Axum Router and OpenApi spec
     let (router, open_api_spec) = OpenApiRouter::with_openapi(ApiDoc::openapi())
