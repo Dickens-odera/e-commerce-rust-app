@@ -2,7 +2,7 @@
 
 **Rust · Axum · PostgreSQL · Redis**
 
-A production-grade, asynchronous e-commerce backend built around strict transactional data integrity, zero-allocation hot paths, hardened session security, resilient caching, and test-gated cloud deployment.
+A production-grade, asynchronous e-commerce backend built around strict transactional data integrity, hardened session security, resilient caching, and test-gated cloud deployment.
 
 | Resource | Link |
 | --- | --- |
