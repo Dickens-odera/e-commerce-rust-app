@@ -106,8 +106,6 @@ Endpoints are versioned under `/api/v1` and documented interactively at `/swagge
 
 To call protected endpoints from Swagger UI, log in through `POST /api/v1/auth/login`, click **Authorize** and paste the access token (without the `Bearer ` prefix).
 
-> **Not yet implemented:** `PATCH` and `DELETE /orders/{id}`, and `/orders/{id}/accept`, `/complete` and `/dispute/initiate`, appear in Swagger UI but are still stubs.
-
 ## Response Format
 
 API responses use a JSON envelope. `status_code` mirrors the HTTP status.
@@ -123,13 +121,14 @@ API responses use a JSON envelope. `status_code` mirrors the HTTP status.
 }
 ```
 
-`data` holds the resource or list (shown empty here). It is omitted, not `null`, when there is no payload:
+`data` holds the resource or list
 
 ```json
 {
   "status": "success",
   "status_code": 200,
-  "message": "Order deleted successfully"
+  "message": "Order deleted successfully",
+  "data": []
 }
 ```
 
