@@ -22,6 +22,7 @@ A production-grade, asynchronous e-commerce backend built around strict transact
 - [Engineering Guarantees](#engineering-guarantees)
 - [Tech Stack](#tech-stack)
 - [API Overview](#api-overview)
+- [Response Format](#response-format)
 - [Local Development](#local-development)
 - [Docker Build and CI/CD](#docker-build-and-cicd)
 
@@ -69,7 +70,7 @@ flowchart TD
 
 - **Type-safe extractors:** `AuthUser`, `AppJson`, and `ValidatedJson` enforce authentication, RBAC (`admin`, `vendor`, `customer`), and payload validation before handler logic runs.
 - **Static query construction:** Complex multi-table `JOIN` queries are assembled once via `std::sync::LazyLock<String>` and reused as `&'static str`, eliminating per-request query string allocations.
-- **Unified API contracts:** Every endpoint returns a deterministic `ApiResponse<T>` or `ErrorResponse` envelope, with OpenAPI 3.1 docs generated from handler signatures via `utoipa` and `utoipa-axum`.
+- **Unified API contracts:** Handlers return an `ApiResponse<T>` or `ErrorResponse` envelope (see [Response Format](#response-format)), with OpenAPI 3.1 docs generated from handler signatures via `utoipa` and `utoipa-axum`.
 
 ## Tech Stack
 
@@ -94,6 +95,84 @@ Endpoints are versioned under `/api/v1` and documented interactively at `/swagge
 | Users | `GET, POST /users`<br>`GET, DELETE /users/{id}` | Admin-only provisioning, self-or-admin access guards |
 | Products | `GET, POST /products`<br>`GET, PATCH, DELETE /products/{id}` | Vendor ownership enforcement, Redis product caching |
 | Orders | `GET, POST /orders`<br>`GET, PATCH, DELETE /orders/{id}`<br>`PATCH /orders/{id}/cancel` | Atomic stock decrement, role-scoped lists, transactional cancellation |
+
+### Swagger UI and OpenAPI
+
+| Path (no `/api/v1` prefix) | Returns |
+| --- | --- |
+| `/` | Service name, API version and links to the docs and health check |
+| `/swagger-ui` | Interactive API explorer |
+| `/api-docs/openapi.json` | OpenAPI 3.1 spec, for client generation or import into tools such as Postman |
+
+To call protected endpoints from Swagger UI, log in through `POST /api/v1/auth/login`, click **Authorize** and paste the access token (without the `Bearer ` prefix).
+
+> **Not yet implemented:** `PATCH` and `DELETE /orders/{id}`, and `/orders/{id}/accept`, `/complete` and `/dispute/initiate`, appear in Swagger UI but are still stubs.
+
+## Response Format
+
+API responses use a JSON envelope. `status_code` mirrors the HTTP status.
+
+### Success
+
+```json
+{
+  "status": "success",
+  "status_code": 201,
+  "message": "Order created successfully",
+  "data": {}
+}
+```
+
+`data` holds the resource or list (shown empty here). It is omitted, not `null`, when there is no payload:
+
+```json
+{
+  "status": "success",
+  "status_code": 200,
+  "message": "Order deleted successfully"
+}
+```
+
+### Errors
+
+```json
+{
+  "status": "error",
+  "status_code": 404,
+  "message": "Order not found",
+  "details": {
+    "error_code": "NOT_FOUND"
+  }
+}
+```
+
+Validation errors add `details.fields`, with one message per invalid field:
+
+```json
+{
+  "status": "error",
+  "status_code": 422,
+  "message": "Validation failed",
+  "details": {
+    "error_code": "VALIDATION_ERROR",
+    "fields": {
+      "email": "Invalid email format"
+    }
+  }
+}
+```
+
+| Status | `error_code` | Meaning |
+| --- | --- | --- |
+| 400 | `BAD_REQUEST` | Invalid JSON, broken business rule or database check constraint |
+| 401 | `UNAUTHORIZED` | Sign-in required |
+| 403 | `FORBIDDEN` | Signed in but not allowed |
+| 404 | `NOT_FOUND` | Resource does not exist |
+| 409 | `CONFLICT` | Record already exists |
+| 422 | `VALIDATION_ERROR` | One or more fields failed validation |
+| 500 | `INTERNAL_SERVER_ERROR` | Unexpected failure. Details are logged, not returned |
+
+Clients should branch on `error_code`, not `message`.
 
 ## Local Development
 
