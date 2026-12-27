@@ -1,9 +1,10 @@
 use serde::{Deserialize, Serialize};
 use sqlx::{FromRow, Row, postgres::PgRow};
 use time::OffsetDateTime;
+use utoipa::ToSchema;
 use validator::{Validate, ValidationError};
 
-#[derive(Debug, Serialize, Deserialize, sqlx::FromRow)]
+#[derive(Debug, Serialize, Deserialize, sqlx::FromRow, ToSchema)]
 pub struct Item {
     pub id: i64,
     pub vendor_id: Option<i64>,
@@ -16,7 +17,7 @@ pub struct Item {
     pub updated_at: Option<OffsetDateTime>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct ItemRequestInput {
     pub title: String,
     pub description: String,
@@ -25,7 +26,7 @@ pub struct ItemRequestInput {
     //pub qty: u64, //how many are in stock
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct ItemUpdateRequest {
     pub title: Option<String>,
     pub description: Option<String>,
@@ -48,7 +49,7 @@ impl ItemUpdateRequest {
 }
 
 //Orders
-#[derive(Debug, Serialize, Deserialize, sqlx::FromRow)]
+#[derive(Debug, Serialize, Deserialize, sqlx::FromRow, ToSchema)]
 pub struct Order {
     pub id: i64,
     pub customer_id: i64,
@@ -58,13 +59,13 @@ pub struct Order {
     pub updated_at: Option<OffsetDateTime>,
 }
 
-#[derive(Debug, Deserialize, sqlx::FromRow)]
+#[derive(Debug, Deserialize, sqlx::FromRow, ToSchema)]
 pub struct OrderRequest {
     pub item_id: i64,
 }
 
 //users
-#[derive(Serialize, sqlx::FromRow)]
+#[derive(Serialize, sqlx::FromRow, ToSchema)]
 pub struct User {
     pub id: i64,
     pub name: String,
@@ -74,7 +75,7 @@ pub struct User {
     pub created_at: OffsetDateTime,
 }
 
-#[derive(Debug, Default, Deserialize, Validate)]
+#[derive(Debug, Default, Deserialize, Validate, ToSchema)]
 #[serde(default)]
 pub struct UserSignUpRequest {
     #[validate(custom(function = "validate_not_blank", message = "Name is required"))]
@@ -100,12 +101,12 @@ fn validate_not_blank(value: &str) -> Result<(), ValidationError> {
     Ok(())
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct EmailVerificationRequest {
     pub email: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 pub struct NewUser {
     pub name: String,
     pub email: String,
@@ -116,14 +117,14 @@ pub struct NewUser {
 
 //Auth
 //what the login form sends
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 pub struct LoginIput {
     pub email: String,
     pub password: String,
 }
 
 //Send as JSON
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 //what a successful login sends back
 pub struct LoginResponse {
     pub token: String,
@@ -140,18 +141,18 @@ pub struct UserWithHash {
 }
 
 //Read from JSON
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 pub struct ChangePasswordInput {
     pub current_password: String,
     pub new_password: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 pub struct NameUpdateInput {
     pub name: String,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct OrderDetails {
     pub id: i64,
     pub status: String,
@@ -161,7 +162,7 @@ pub struct OrderDetails {
     pub item: ItemSummary,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct UserSummary {
     pub id: i64,
     pub name: String,
@@ -171,7 +172,7 @@ pub struct UserSummary {
     pub updated_at: Option<OffsetDateTime>,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct ItemSummary {
     pub id: i64,
     pub title: String,

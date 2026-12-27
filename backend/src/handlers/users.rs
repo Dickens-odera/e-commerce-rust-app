@@ -4,8 +4,9 @@ use axum::{
 };
 use sqlx::AssertSqlSafe;
 
-use crate::error::{AppError, AppJson, AppResult, one_of, require};
-use crate::response::ApiResponse;
+use crate::error::{AppError, AppJson, AppResult, ErrorResponse, one_of, require};
+use crate::response::{ApiResponse, EmptyResponse};
+use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::auth::{AuthUser, hash_password};
 use crate::models::{NewUser, User};
@@ -13,6 +14,17 @@ use crate::state::AppState;
 
 use crate::constants::USER_COLUMNS;
 
+#[utoipa::path(
+    get,
+    path = "/users",
+    tag = "Users",
+    security(("bearer_auth" = [])),
+    responses(
+        (status = 200, description = "Users list retrieved successfully", body = ApiResponse<Vec<User>>),
+        (status = 401, description = "Unauthorized", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
+    )
+)]
 pub async fn list(
     State(state): State<AppState>,
     _user: AuthUser,
@@ -27,6 +39,22 @@ pub async fn list(
     Ok(ApiResponse::ok("Users list retrieved successfully", users))
 }
 
+#[utoipa::path(
+    post,
+    path = "/users",
+    tag = "Users",
+    security(("bearer_auth" = [])),
+    request_body = NewUser,
+    responses(
+        (status = 201, description = "User created successfully", body = ApiResponse<User>),
+        (status = 400, description = "Bad request (e.g., malformed JSON or short password)", body = ErrorResponse),
+        (status = 401, description = "Unauthorized", body = ErrorResponse),
+        (status = 403, description = "Admin role required", body = ErrorResponse),
+        (status = 409, description = "User already exists", body = ErrorResponse),
+        (status = 422, description = "Validation failed", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
+    )
+)]
 pub async fn create(
     State(state): State<AppState>,
     user: AuthUser,
@@ -62,6 +90,23 @@ pub async fn create(
     Ok(ApiResponse::created("User created successfully", new_user))
 }
 
+#[utoipa::path(
+    delete,
+    path = "/users/{id}",
+    tag = "Users",
+    security(("bearer_auth" = [])),
+    params(
+        ("id" = i64, Path, description = "User ID to delete")
+    ),
+    responses(
+        (status = 200, description = "User deleted successfully", body = EmptyResponse),
+        (status = 400, description = "Cannot delete self", body = ErrorResponse),
+        (status = 401, description = "Unauthorized", body = ErrorResponse),
+        (status = 403, description = "Admin role required", body = ErrorResponse),
+        (status = 404, description = "User not found", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
+    )
+)]
 pub async fn delete(
     State(state): State<AppState>,
     user: AuthUser,
@@ -88,6 +133,22 @@ pub async fn delete(
     ))
 }
 
+#[utoipa::path(
+    get,
+    path = "/users/{id}",
+    tag = "Users",
+    security(("bearer_auth" = [])),
+    params(
+        ("id" = i64, Path, description = "User ID")
+    ),
+    responses(
+        (status = 200, description = "User detail retrieved successfully", body = ApiResponse<User>),
+        (status = 401, description = "Unauthorized", body = ErrorResponse),
+        (status = 403, description = "Forbidden", body = ErrorResponse),
+        (status = 404, description = "User not found", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
+    )
+)]
 pub async fn user_detail(
     State(state): State<AppState>,
     authenticated_user: AuthUser,
@@ -106,4 +167,10 @@ pub async fn user_detail(
         "User detail retrieved successfully",
         user_detail,
     ))
+}
+
+pub fn router() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(list, create))
+        .routes(routes!(delete, user_detail))
 }

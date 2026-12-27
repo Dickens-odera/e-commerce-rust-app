@@ -8,7 +8,29 @@ use axum::{
 };
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Map, Value, json};
+use utoipa::ToSchema;
 use validator::{Validate, ValidationErrors};
+
+//OpenAPI Specific Error responses
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ErrorDetails {
+    #[schema(example = "BAD_REQUEST")]
+    pub error_code: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<Object>, example = json!({"email": "Invalid email format"}))]
+    pub fields: Option<Value>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ErrorResponse {
+    #[schema(example = "error")]
+    pub status: &'static str,
+    #[schema(example = 400)]
+    pub status_code: u16,
+    #[schema(example = "Validation failed")]
+    pub message: String,
+    pub details: ErrorDetails,
+}
 
 #[derive(Debug, Serialize)]
 pub enum AppError {

@@ -6,14 +6,31 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use serde::Serialize;
+use serde_json::json;
+use utoipa::ToSchema;
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ToSchema)]
 pub struct ApiResponse<T> {
+    #[schema(example = "success")]
     pub status: &'static str,
+    #[schema(example = 200)]
     pub status_code: u16,
+    #[schema(example = "Operation completed successfully")]
     pub message: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub data: Option<T>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct EmptyResponse {
+    #[schema(example = "success")]
+    pub status: &'static str,
+    #[schema(example = 200)]
+    pub status_code: u16,
+    #[schema(example = "Operation completed successfully")]
+    pub message: String,
+    #[schema(value_type = Option<Object>, example = json!(null))]
+    pub data: Option<()>,
 }
 
 impl<T: Serialize> IntoResponse for ApiResponse<T> {
