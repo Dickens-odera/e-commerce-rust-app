@@ -1,10 +1,3 @@
-use axum::{
-    Json,
-    extract::{Path, State},
-};
-use deadpool_redis::redis::AsyncCommands;
-use sqlx::AssertSqlSafe;
-
 use crate::auth::AuthUser;
 use crate::models::ProductCategory;
 use crate::queries::ALL_PRODUCT_CATEGORIES;
@@ -17,6 +10,13 @@ use crate::{
         UnauthorizedErrorResponse, require,
     },
 };
+use axum::{
+    Json,
+    extract::{Path, State},
+};
+use deadpool_redis::redis::AsyncCommands;
+use sqlx::AssertSqlSafe;
+use utoipa_axum::{router::OpenApiRouter, routes};
 
 #[utoipa::path(
     get,
@@ -64,4 +64,8 @@ pub async fn list_categories(
         "Product Categories retrieved successfully",
         product_categories,
     ))
+}
+
+pub fn router() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new().routes(routes!(list_categories))
 }

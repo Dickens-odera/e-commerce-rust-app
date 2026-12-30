@@ -20,6 +20,7 @@ use crate::handlers::customers;
 use crate::handlers::health;
 use crate::handlers::items;
 use crate::handlers::orders;
+use crate::handlers::product_categories;
 use crate::handlers::users;
 
 use crate::state::AppState;
@@ -118,7 +119,8 @@ pub fn router(state: AppState) -> Router {
         .merge(users::router())
         .merge(items::router())
         .merge(orders::router())
-        .merge(customers::router());
+        .merge(customers::router())
+        .merge(product_categories::router());
 
     //Nest under /api/v1 and extract both the Axum Router and OpenApi spec
     let (router, open_api_spec) = OpenApiRouter::with_openapi(ApiDoc::openapi())
