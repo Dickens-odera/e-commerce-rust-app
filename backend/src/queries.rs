@@ -1,6 +1,9 @@
 use std::sync::LazyLock;
 
-use crate::constants::{IN_STOCK, ITEM_COLUMNS, OUT_OF_STOCK, PRODUCT_ORDER_COLUMNS, USER_COLUMNS};
+use crate::constants::{
+    IN_STOCK, ITEM_COLUMNS, OUT_OF_STOCK, PRODUCT_CATEGORY_COLUMNS, PRODUCT_ORDER_COLUMNS,
+    USER_COLUMNS,
+};
 
 // Reusable column list for joined order queries
 pub const ORDER_DETAILS_COLUMNS: &str = "\
@@ -219,4 +222,8 @@ pub static ALL_CUSTOMERS_WITH_ORDERS_QUERY: LazyLock<String> = LazyLock::new(|| 
      GROUP BY u.id \
      ORDER BY u.created_at DESC"
         .to_string()
+});
+
+pub static ALL_PRODUCT_CATEGORIES: LazyLock<String> = LazyLock::new(|| {
+    format!("SELECT {PRODUCT_CATEGORY_COLUMNS} FROM product_categories ORDER BY created_at DESC")
 });

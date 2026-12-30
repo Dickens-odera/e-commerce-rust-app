@@ -10,3 +10,5 @@ pub mod customers;
 pub mod items;
 //orders
 pub mod orders;
+//product categories
+pub mod product_categories;

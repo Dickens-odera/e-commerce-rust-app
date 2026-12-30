@@ -246,3 +246,14 @@ pub struct CustomerWithOrders {
     #[schema(value_type = Vec<CustomerOrderDetails>)]
     pub orders: Json<Vec<CustomerOrderDetails>>,
 }
+
+#[derive(Debug, Serialize, Deserialize, sqlx::FromRow, ToSchema)]
+
+pub struct ProductCategory {
+    pub id: i64,
+    pub added_by: i64,
+    pub title: String,
+    pub description: String,
+    pub created_at: OffsetDateTime,
+    pub updated_at: Option<OffsetDateTime>,
+}
