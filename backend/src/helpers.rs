@@ -1,4 +1,5 @@
 use deadpool_redis::Pool as RedisPool;
+use metrics::{counter, histogram};
 
 use crate::auth::AuthUser;
 use crate::error::{AppError, AppResult};
@@ -107,4 +108,30 @@ pub fn ensure_can_view_order(user: &AuthUser, order: &OrderDetails) -> AppResult
     } else {
         Err(AppError::Forbidden)
     }
+}
+
+pub fn record_cache_lookup(entity: &'static str, operation: &'static str, hit: bool) {
+    let outcome = if hit { "hit" } else { "miss" };
+    counter!(
+        "redis_cache_lookups_total",
+        "entity" => entity,
+        "operation" => operation,
+        "outcome" => outcome
+    )
+    .increment(1);
+}
+
+pub fn record_order_creation(outcome: &'static str, db_duration_secs: f64) {
+    counter!("orders_created_total", "outcome" => outcome).increment(1);
+    histogram!("orders_db_query_duration_seconds", "operation" => "create")
+        .record(db_duration_secs);
+}
+
+pub fn record_order_transition(action: &'static str, actor_role: &'static str) {
+    counter!(
+        "orders_transitions_total",
+        "action" => action,
+        "actor_role" => actor_role
+    )
+    .increment(1);
 }

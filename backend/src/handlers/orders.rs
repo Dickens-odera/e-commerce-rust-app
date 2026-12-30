@@ -12,13 +12,18 @@ use crate::error::{
 };
 
 use crate::response::{ApiResponse, EmptyResponse};
+use std::time::Instant;
 
 use crate::auth::AuthUser;
 use crate::constants::{
     CACHE_TTL_SEC, ORDER_STATUS_CANCELLED, ORDER_STATUS_COMPLETED, ORDER_STATUS_DISPUTED,
     ROLE_ADMIN,
 };
-use crate::helpers::{ensure_can_view_order, sync_order_cache};
+use crate::helpers::{
+    ensure_can_view_order, record_cache_lookup, record_order_creation, record_order_transition,
+    sync_order_cache,
+};
+
 use crate::models::{Item, OrderDetails, OrderRequest};
 use crate::queries::{
     CANCEL_ORDER_QUERY, GET_ORDER_BY_ID_QUERY, LIST_ALL_ORDERS_QUERY, LIST_CUSTOMER_ORDERS_QUERY,
@@ -53,6 +58,7 @@ pub async fn list_orders(
     if let Ok(mut conn) = state.redis.get().await {
         if let Ok(Some(cached_json)) = conn.get::<_, Option<String>>(&cache_key).await {
             if let Ok(orders) = serde_json::from_str::<Vec<OrderDetails>>(&cached_json) {
+                record_cache_lookup("orders", "list", true);
                 return Ok(ApiResponse::ok("Orders retrieved successfully", orders));
             }
         }
@@ -86,6 +92,8 @@ pub async fn list_orders(
         }
     }
 
+    record_cache_lookup("orders", "list", false);
+
     Ok(ApiResponse::ok("Orders retrieved successfully", orders))
 }
 
@@ -111,6 +119,8 @@ pub async fn create_order(
 ) -> AppResult<ApiResponse<OrderDetails>> {
     require(&payload.item_id.to_string(), "Item ID")?;
 
+    let db_start = Instant::now();
+
     // Attempt atomic stock decrement + order creation in one round-trip
     let new_order = sqlx::query_as::<_, OrderDetails>(AssertSqlSafe(NEW_ORDER_QUERY.as_str()))
         .bind(user.user_id)
@@ -118,22 +128,32 @@ pub async fn create_order(
         .fetch_optional(&state.db)
         .await?;
 
+    let db_elapsed = db_start.elapsed().as_secs_f64();
+
     let new_order = match new_order {
-        Some(order) => order,
+        Some(order) => {
+            record_order_creation("success", db_elapsed);
+            order
+        }
         None => {
-            // Only query item details on failure to return a specific error reason
             let item = sqlx::query_as::<_, Item>(AssertSqlSafe(PRODUCT_DETAIL_QUERY.as_str()))
                 .bind(payload.item_id)
                 .fetch_optional(&state.db)
-                .await?
-                .ok_or(AppError::NotFound("Item"))?;
+                .await?;
+
+            let Some(item) = item else {
+                record_order_creation("item_not_found", db_elapsed);
+                return Err(AppError::NotFound("Item"));
+            };
 
             if item.vendor_id == Some(user.user_id) {
+                record_order_creation("self_purchase_rejected", db_elapsed);
                 return Err(AppError::BadRequest(
                     "Cannot create an order from a product you own".to_string(),
                 ));
             }
 
+            record_order_creation("out_of_stock", db_elapsed);
             return Err(AppError::BadRequest("Product out of stock".to_string()));
         }
     };
@@ -173,6 +193,7 @@ pub async fn get_order_by_id(
     if let Ok(mut conn) = state.redis.get().await {
         if let Ok(Some(cached_json)) = conn.get::<_, Option<String>>(&cached_key).await {
             if let Ok(order) = serde_json::from_str::<OrderDetails>(&cached_json) {
+                record_cache_lookup("orders", "get_by_id", true);
                 ensure_can_view_order(&user, &order)?;
                 return Ok(ApiResponse::ok(
                     "Order details retrieved successfully",
@@ -195,6 +216,8 @@ pub async fn get_order_by_id(
             let _: Result<(), _> = conn.set_ex(&cached_key, json_str, CACHE_TTL_SEC).await;
         }
     }
+
+    record_cache_lookup("orders", "get_by_id", false);
 
     ensure_can_view_order(&user, &order)?;
 
@@ -283,6 +306,16 @@ pub async fn cancel_order(
             })?;
 
     sync_order_cache(&state.redis, &cancelled_order).await;
+
+    let actor_role = if is_admin {
+        "admin"
+    } else if is_customer {
+        "customer"
+    } else {
+        "vendor"
+    };
+
+    record_order_transition("cancelled", actor_role);
 
     Ok(ApiResponse::ok(
         "Order cancelled successfully",
