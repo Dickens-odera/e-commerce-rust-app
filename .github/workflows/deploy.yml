@@ -89,6 +89,7 @@ jobs:
           ADMIN_EMAIL: ${{ secrets.TEST_ADMIN_EMAIL || 'admin@example.com' }}
           ADMIN_PASSWORD: ${{ secrets.TEST_ADMIN_PASSWORD || 'testpassword123' }}
           FRONTEND_URL: ${{ secrets.TEST_FRONTEND_URL || 'http://localhost:3000' }}
+          PROMETHEUS_JWT_TOKEN: ${{ secrets.TEST_METRICS_TOKEN || 'ci-fallback-metrics-token' }}
         run: cargo test --all
 
   deploy:
@@ -107,6 +108,7 @@ jobs:
           ADMIN_EMAIL: ${{ secrets.PROD_ADMIN_EMAIL }}
           ADMIN_PASSWORD: ${{ secrets.PROD_ADMIN_PASSWORD }}
           FRONTEND_URL: ${{ secrets.PROD_FRONTEND_URL }}
+          PROMETHEUS_JWT_TOKEN: ${{ secrets.PROD_PROMETHEUS_JWT_TOKEN }}
         run: |
           SUBDOMAIN="api"
           DOMAIN="render.com"
@@ -138,6 +140,7 @@ jobs:
           sync_var "ADMIN_EMAIL" "$ADMIN_EMAIL"
           sync_var "ADMIN_PASSWORD" "$ADMIN_PASSWORD"
           sync_var "FRONTEND_URL" "$FRONTEND_URL"
+          sync_var "PROMETHEUS_JWT_TOKEN" "$PROMETHEUS_JWT_TOKEN"
 
       - name: Trigger Render Deploy
         env:
