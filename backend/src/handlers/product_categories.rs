@@ -104,6 +104,14 @@ pub async fn create_category(
     ))
 }
 
+pub async fn get_category(
+    State(state): State<AppState>,
+    _user: AuthUser,
+    Path(id): Path<i64>,
+) -> AppResult<ApiResponse<ProductCategory>> {
+    todo!()
+}
+
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new().routes(routes!(list_categories, create_category))
 }
