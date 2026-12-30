@@ -63,6 +63,7 @@ impl Modify for SecurityAddon {
         (name = "Users", description = "User accounts"),
         (name = "Customers", description = "Customer management"),
         (name = "Products", description = "Product catalog"),
+        (name = "Product Categories", description = "Product Categories"),
         (name = "Orders", description = "Order lifecycle management"),
     )
 )]

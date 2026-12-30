@@ -257,3 +257,12 @@ pub struct ProductCategory {
     pub created_at: OffsetDateTime,
     pub updated_at: Option<OffsetDateTime>,
 }
+
+#[derive(Debug, Default, Deserialize, Validate, ToSchema)]
+#[serde(default)]
+pub struct ProductCategoryRequest {
+    #[validate(custom(function = "validate_not_blank", message = "Title is required"))]
+    pub title: String,
+    #[validate(custom(function = "validate_not_blank", message = "Description is required"))]
+    pub description: String,
+}

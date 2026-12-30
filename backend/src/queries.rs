@@ -227,3 +227,11 @@ pub static ALL_CUSTOMERS_WITH_ORDERS_QUERY: LazyLock<String> = LazyLock::new(|| 
 pub static ALL_PRODUCT_CATEGORIES: LazyLock<String> = LazyLock::new(|| {
     format!("SELECT {PRODUCT_CATEGORY_COLUMNS} FROM product_categories ORDER BY created_at DESC")
 });
+
+pub static NEW_PRODUCT_CATEGORY_QUERY: LazyLock<String> = LazyLock::new(||{
+    format!(
+        "INSERT INTO product_categories(added_by, title, description) \
+        VALUES($1, $2, $3)\
+        RETURNING {PRODUCT_CATEGORY_COLUMNS}"
+    )
+});

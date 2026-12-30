@@ -2,7 +2,7 @@ use deadpool_redis::Pool as RedisPool;
 
 use crate::auth::AuthUser;
 use crate::error::{AppError, AppResult};
-use crate::models::OrderDetails;
+use crate::models::{ProductCategory, OrderDetails};
 
 use crate::constants::CACHE_TTL_SEC;
 
@@ -46,6 +46,46 @@ pub async fn sync_order_cache(redis: &RedisPool, order: &OrderDetails) {
             tracing::error!(
                 "Failed to acquire Redis connection for order {}: {:?}",
                 order.id,
+                err
+            );
+        }
+    }
+}
+
+pub async fn sync_category_cache(redis: &RedisPool, category: &ProductCategory) {
+    match redis.get().await {
+        Ok(mut conn) => {
+            let category_cache_key = format!("categories:{}", category.id);
+            let mut p = redis::pipe();
+
+            p.del("categories:all").ignore();
+
+            match serde_json::to_string(category) {
+                Ok(json_str) => {
+                    p.set_ex(&category_cache_key, json_str, CACHE_TTL_SEC).ignore();
+                }
+                Err(err) => {
+                    tracing::warn!(
+                        "Failed to serialize category {} for cache: {:?}",
+                        category.id,
+                        err
+                    );
+                    p.del(&category_cache_key).ignore();
+                }
+            }
+
+            if let Err(err) = p.query_async::<()>(&mut *conn).await {
+                tracing::error!(
+                    "Redis pipeline failed for category {}: {:?}",
+                    category.id,
+                    err
+                );
+            }
+        }
+        Err(err) => {
+            tracing::error!(
+                "Failed to acquire Redis connection for category {}: {:?}",
+                category.id,
                 err
             );
         }

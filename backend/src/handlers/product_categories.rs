@@ -1,13 +1,15 @@
 use crate::auth::AuthUser;
-use crate::models::ProductCategory;
-use crate::queries::ALL_PRODUCT_CATEGORIES;
+use crate::models::{ProductCategory, ProductCategoryRequest};
+use crate::queries::{NEW_PRODUCT_CATEGORY_QUERY, ALL_PRODUCT_CATEGORIES};
 use crate::response::{ApiResponse, EmptyResponse};
+use crate::helpers::sync_category_cache;
 use crate::state::AppState;
 use crate::{
     constants::CACHE_TTL_SEC,
     error::{
-        AppError, AppResult, ForbiddenErrorResponse, InternalErrorResponse,
-        UnauthorizedErrorResponse, require,
+        AppError, AppResult, ErrorResponse, ForbiddenErrorResponse, InternalErrorResponse,
+        NotFoundErrorResponse, UnauthorizedErrorResponse, ValidatedJson, ValidationErrorResponse,
+        require,
     },
 };
 use axum::{
@@ -21,7 +23,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 #[utoipa::path(
     get,
     path = "/categories",
-    tag = "Products",
+    tag = "Product Categories",
     security(("bearer_auth" = [])),
     responses(
         (status = 200, description = "Product categories retrieved successfully", body = ApiResponse<Vec<ProductCategory>>),
@@ -66,6 +68,41 @@ pub async fn list_categories(
     ))
 }
 
+#[utoipa::path(
+    post,
+    path = "/categories",
+    tag = "Product Categories",
+    security(("bearer_auth" = [])),
+    request_body = ProductCategoryRequest,
+    responses(
+        (status = 201, description = "Product category created successfully", body = ApiResponse<ProductCategory>),
+        (status = 401, description = "Unauthorized", body = UnauthorizedErrorResponse),
+        (status = 422, description = "Validation failed", body = ValidationErrorResponse),
+        (status = 500, description = "Internal server error", body = InternalErrorResponse)
+    )
+)]
+pub async fn create_category(
+    State(state): State<AppState>,
+    user: AuthUser,
+    ValidatedJson(payload): ValidatedJson<ProductCategoryRequest>,
+) -> AppResult<ApiResponse<ProductCategory>> {
+    user.require_admin()?;
+
+    let new_category = sqlx::query_as::<_, ProductCategory>(AssertSqlSafe(NEW_PRODUCT_CATEGORY_QUERY.as_str()))
+        .bind(user.user_id)
+        .bind( &payload.title)
+        .bind(&payload.description)
+        .fetch_one(&state.db)
+        .await?;
+
+    sync_category_cache(&state.redis, &new_category).await;
+
+    Ok(ApiResponse::created(
+        "Product Category created successfully!",
+        new_category
+    ))
+}
+
 pub fn router() -> OpenApiRouter<AppState> {
-    OpenApiRouter::new().routes(routes!(list_categories))
+    OpenApiRouter::new().routes(routes!(list_categories, create_category))
 }
