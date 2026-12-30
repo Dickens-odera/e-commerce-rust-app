@@ -1,8 +1,8 @@
 use crate::auth::AuthUser;
-use crate::models::{ProductCategory, ProductCategoryRequest};
-use crate::queries::{NEW_PRODUCT_CATEGORY_QUERY, ALL_PRODUCT_CATEGORIES};
-use crate::response::{ApiResponse, EmptyResponse};
 use crate::helpers::sync_category_cache;
+use crate::models::{ProductCategory, ProductCategoryRequest};
+use crate::queries::{ALL_PRODUCT_CATEGORIES, NEW_PRODUCT_CATEGORY_QUERY};
+use crate::response::{ApiResponse, EmptyResponse};
 use crate::state::AppState;
 use crate::{
     constants::CACHE_TTL_SEC,
@@ -88,18 +88,19 @@ pub async fn create_category(
 ) -> AppResult<ApiResponse<ProductCategory>> {
     user.require_admin()?;
 
-    let new_category = sqlx::query_as::<_, ProductCategory>(AssertSqlSafe(NEW_PRODUCT_CATEGORY_QUERY.as_str()))
-        .bind(user.user_id)
-        .bind( &payload.title)
-        .bind(&payload.description)
-        .fetch_one(&state.db)
-        .await?;
+    let new_category =
+        sqlx::query_as::<_, ProductCategory>(AssertSqlSafe(NEW_PRODUCT_CATEGORY_QUERY.as_str()))
+            .bind(user.user_id)
+            .bind(&payload.title)
+            .bind(&payload.description)
+            .fetch_one(&state.db)
+            .await?;
 
     sync_category_cache(&state.redis, &new_category).await;
 
     Ok(ApiResponse::created(
         "Product Category created successfully!",
-        new_category
+        new_category,
     ))
 }
 

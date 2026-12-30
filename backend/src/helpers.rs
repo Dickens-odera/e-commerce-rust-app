@@ -2,7 +2,7 @@ use deadpool_redis::Pool as RedisPool;
 
 use crate::auth::AuthUser;
 use crate::error::{AppError, AppResult};
-use crate::models::{ProductCategory, OrderDetails};
+use crate::models::{OrderDetails, ProductCategory};
 
 use crate::constants::CACHE_TTL_SEC;
 
@@ -62,7 +62,8 @@ pub async fn sync_category_cache(redis: &RedisPool, category: &ProductCategory) 
 
             match serde_json::to_string(category) {
                 Ok(json_str) => {
-                    p.set_ex(&category_cache_key, json_str, CACHE_TTL_SEC).ignore();
+                    p.set_ex(&category_cache_key, json_str, CACHE_TTL_SEC)
+                        .ignore();
                 }
                 Err(err) => {
                     tracing::warn!(
