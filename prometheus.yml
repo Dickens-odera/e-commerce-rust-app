@@ -1,0 +1,12 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: "rust-ecommerce-api"
+    metrics_path: "/metrics"
+    authorization:
+      type: "Bearer"
+      credentials: "8173b73b4ca634ad3e604c3645cb08cf05f7e14d548fd86744f38bd348f58266"
+    static_configs:
+      - targets: ["api:10000"]

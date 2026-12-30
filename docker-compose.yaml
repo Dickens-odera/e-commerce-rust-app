@@ -13,6 +13,7 @@ services:
       APP_ENV: development
       DATABASE_URL: postgres://postgres:postgres@postgres:5432/ecommerce_db
       REDIS_URL: redis://redis:6379
+      PROMETHEUS_JWT_TOKEN: ${PROMETHEUS_JWT_TOKEN}
     depends_on:
       postgres:
         condition: service_healthy
@@ -49,6 +50,34 @@ services:
       timeout: 5s
       retries: 5
 
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: ecommerce-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: ecommerce-grafana
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
 volumes:
   postgres_data:
   redis_data:
+  prometheus_data:
+  grafana_data:
