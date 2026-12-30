@@ -13,6 +13,7 @@ pub struct Config {
     pub is_prod: bool,
     pub allowed_origins: String,
     pub redis_url: String,
+    pub prometheus_token: String,
 }
 
 impl Config {
@@ -55,6 +56,8 @@ impl Config {
             admin_password: required("ADMIN_PASSWORD"),
 
             static_dir: env::var("STATIC_DIR").ok().filter(|d| !d.is_empty()),
+
+            prometheus_token: required("PROMETHEUS_JWT_TOKEN"),
 
             is_prod,
 
