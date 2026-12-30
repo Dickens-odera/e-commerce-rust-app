@@ -1,11 +1,15 @@
 use axum::{
     Json, Router,
+    extract::{Request, State},
     http::{
-        HeaderValue, Method,
+        HeaderValue, Method, StatusCode,
         header::{AUTHORIZATION, CONTENT_TYPE},
     },
+    middleware::{self, Next},
+    response::Response,
     routing::get,
 };
+use axum_prometheus::PrometheusMetricLayerBuilder;
 use serde_json::{Value, json};
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
 use utoipa::{
@@ -80,6 +84,24 @@ async fn root() -> Json<Value> {
     }))
 }
 
+async fn metrics_auth(
+    State(state): State<AppState>,
+    req: Request,
+    next: Next,
+) -> Result<Response, StatusCode> {
+    let expected: String = format!("Bearer {}", state.prometheus_token);
+    let auth_header = req
+        .headers()
+        .get(AUTHORIZATION)
+        .and_then(|v| v.to_str().ok());
+
+    if auth_header == Some(expected.as_str()) {
+        Ok(next.run(req).await)
+    } else {
+        Err(StatusCode::UNAUTHORIZED)
+    }
+}
+
 pub fn router(state: AppState) -> Router {
     //FRONTEND_URL=http://localhost:3000  for single origin
     //FRONTEND_URL=http://localhost:3000, https://e-commerce.app
@@ -113,6 +135,16 @@ pub fn router(state: AppState) -> Router {
         .allow_headers([AUTHORIZATION, CONTENT_TYPE])
         .allow_credentials(true);
 
+    let (prometheus_layer, metric_handle) = PrometheusMetricLayerBuilder::new()
+        .with_ignore_patterns(&[
+            "/metrics",
+            "/api/v1/health",
+            "/swagger-ui",
+            "/api-docs/openapi.json",
+        ])
+        .with_default_metrics()
+        .build_pair();
+
     //Merge all modular domain routers
     let api = OpenApiRouter::new()
         .merge(health::router())
@@ -128,11 +160,17 @@ pub fn router(state: AppState) -> Router {
         .nest(&format!("/api/{API_VERSION}"), api)
         .split_for_parts();
 
+    let metrics_router = Router::new()
+        .route("/metrics", get(|| async move { metric_handle.render() }))
+        .route_layer(middleware::from_fn_with_state(state.clone(), metrics_auth));
+
     //Attach Swagger UI, middleware layers, and AppState
     router
         .route("/", get(root))
+        .merge(metrics_router)
         .merge(SwaggerUi::new("/swagger-ui").url("/api-docs/openapi.json", open_api_spec))
         .layer(cors)
         .layer(TraceLayer::new_for_http())
+        .layer(prometheus_layer)
         .with_state(state)
 }

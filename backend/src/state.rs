@@ -8,4 +8,5 @@ pub struct AppState {
     pub redis: RedisPool,
     pub is_prod: bool,
     pub allowed_origins: String,
+    pub prometheus_token: String,
 }

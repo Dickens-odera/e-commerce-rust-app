@@ -54,19 +54,20 @@ async fn main() {
 
     tracing::info!("Database is ready");
 
-    //App State for the entire API
     let state = AppState {
-        db,
+        db: db.clone(),
         jwt_secret: config.jwt_secret.clone(),
         redis,
         is_prod: config.is_prod,
         allowed_origins: config.allowed_origins,
+        prometheus_token: config.prometheus_token,
     };
 
-    //Router
     let app: axum::Router = routes::router(state);
 
-    //the address to listen to
+    //Spawn background DB pool gauge AFTER router() installs the metrics recorder
+    spawn_db_pool_metrics(db);
+
     let address: String = format!("0.0.0.0:{}", config.port);
 
     let listener: tokio::net::TcpListener = tokio::net::TcpListener::bind(&address)
@@ -106,4 +107,17 @@ async fn shutdown_signal() {
             tracing::info!("Received SIGTERM, starting graceful shutdown...");
         },
     }
+}
+
+fn spawn_db_pool_metrics(pool: sqlx::PgPool) {
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(std::time::Duration::from_secs(15));
+        loop {
+            interval.tick().await;
+            let total = pool.size() as f64;
+            let idle = pool.num_idle() as f64;
+            metrics::gauge!("db_pool_connections", "state" => "active").set(total - idle);
+            metrics::gauge!("db_pool_connections", "state" => "idle").set(idle);
+        }
+    });
 }
