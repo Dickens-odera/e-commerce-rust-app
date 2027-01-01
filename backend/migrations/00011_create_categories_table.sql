@@ -5,4 +5,4 @@ CREATE TABLE IF NOT EXISTS product_categories(
     description TEXT NOT NULL DEFAULT '',
     created_at TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ
-);
+)
