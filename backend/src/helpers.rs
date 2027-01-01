@@ -56,7 +56,7 @@ pub async fn sync_order_cache(redis: &RedisPool, order: &OrderDetails) {
 pub async fn sync_category_cache(redis: &RedisPool, category: &ProductCategory) {
     match redis.get().await {
         Ok(mut conn) => {
-            let category_cache_key = format!("categories:{}", category.id);
+            let category_cache_key: String = format!("categories:{}", category.id);
             let mut p = redis::pipe();
 
             p.del("categories:all").ignore();

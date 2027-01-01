@@ -1,7 +1,7 @@
 use crate::auth::AuthUser;
 use crate::helpers::sync_category_cache;
 use crate::models::{ProductCategory, ProductCategoryRequest};
-use crate::queries::{ALL_PRODUCT_CATEGORIES, NEW_PRODUCT_CATEGORY_QUERY};
+use crate::queries::{ALL_PRODUCT_CATEGORIES, NEW_PRODUCT_CATEGORY_QUERY, QUERY_PRODUCT_CATEGORY};
 use crate::response::{ApiResponse, EmptyResponse};
 use crate::state::AppState;
 use crate::{
@@ -17,13 +17,16 @@ use axum::{
     extract::{Path, State},
 };
 use deadpool_redis::redis::AsyncCommands;
+use serde_json::error::Category;
 use sqlx::AssertSqlSafe;
 use utoipa_axum::{router::OpenApiRouter, routes};
+
+pub const API_TAG: &str = "Product Categories";
 
 #[utoipa::path(
     get,
     path = "/categories",
-    tag = "Product Categories",
+    tag = API_TAG,
     security(("bearer_auth" = [])),
     responses(
         (status = 200, description = "Product categories retrieved successfully", body = ApiResponse<Vec<ProductCategory>>),
@@ -71,7 +74,7 @@ pub async fn list_categories(
 #[utoipa::path(
     post,
     path = "/categories",
-    tag = "Product Categories",
+    tag = API_TAG,
     security(("bearer_auth" = [])),
     request_body = ProductCategoryRequest,
     responses(
@@ -104,14 +107,59 @@ pub async fn create_category(
     ))
 }
 
+#[utoipa::path(
+    get,
+    path = "/categories/{id}",
+    tag = API_TAG,
+    security(("bearer_auth" = [])),
+    responses(
+        (status = 200, description = "Product retrieved successfully", body = ApiResponse<ProductCategory>),
+        (status = 401, description = "Unauthorized", body = UnauthorizedErrorResponse),
+        (status = 404, description = "Product category not found", body = NotFoundErrorResponse),
+        (status = 500, description = "Internal server error", body = InternalErrorResponse)
+    )
+)]
 pub async fn get_category(
     State(state): State<AppState>,
     _user: AuthUser,
     Path(id): Path<i64>,
 ) -> AppResult<ApiResponse<ProductCategory>> {
-    todo!()
+    let category_key: String = format!("categories:{}", id);
+
+    if let Ok(mut conn) = state.redis.get().await {
+        if let Ok(Some(cached_category)) = conn.get::<_, Option<String>>(&category_key).await {
+            if let Ok(category) = serde_json::from_str::<ProductCategory>(&cached_category) {
+                return Ok(ApiResponse::ok(
+                    "Product Category retrieved successfully!",
+                    category,
+                ));
+            }
+        }
+    }
+
+    let category: ProductCategory =
+        sqlx::query_as::<_, ProductCategory>(AssertSqlSafe(QUERY_PRODUCT_CATEGORY.as_str()))
+            .bind(id)
+            .fetch_optional(&state.db)
+            .await?
+            .ok_or_else(|| AppError::NotFound("Product category".into()))?;
+
+    if let Ok(mut conn) = state.redis.get().await {
+        if let Ok(cached_json) = serde_json::to_string(&category_key) {
+            let _: Result<(), _> = conn
+                .set_ex(&category_key, &cached_json, CACHE_TTL_SEC)
+                .await;
+        }
+    }
+
+    Ok(ApiResponse::ok(
+        "Product category retrieved successfully",
+        category,
+    ))
 }
 
 pub fn router() -> OpenApiRouter<AppState> {
-    OpenApiRouter::new().routes(routes!(list_categories, create_category))
+    OpenApiRouter::new()
+        .routes(routes!(list_categories, create_category))
+        .routes(routes!(get_category))
 }

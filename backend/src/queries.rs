@@ -235,3 +235,7 @@ pub static NEW_PRODUCT_CATEGORY_QUERY: LazyLock<String> = LazyLock::new(|| {
         RETURNING {PRODUCT_CATEGORY_COLUMNS}"
     )
 });
+
+pub static QUERY_PRODUCT_CATEGORY: LazyLock<String> = LazyLock::new(|| {
+    format!("SELECT {PRODUCT_CATEGORY_COLUMNS} FROM product_categories WHERE id = $1")
+});
