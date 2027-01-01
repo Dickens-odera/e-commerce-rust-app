@@ -56,12 +56,12 @@ pub async fn create_item(
             VALUES($1, $2, $3, $4, $5, $6)
             RETURNING {ITEM_COLUMNS}"
     )))
-    .bind(&user.user_id)
+    .bind(user.user_id)
     .bind(&payload.title)
     .bind(&payload.description)
-    .bind(&payload.price)
+    .bind(payload.price)
     .bind(IN_STOCK)
-    .bind(&payload.quantity)
+    .bind(payload.quantity)
     .fetch_one(&state.db)
     .await?;
 
@@ -96,7 +96,7 @@ pub async fn list_items(
     State(state): State<AppState>,
     _user: AuthUser,
 ) -> AppResult<ApiResponse<Vec<Item>>> {
-    let cache_key: String = format!("items:all");
+    let cache_key: String = "items:all".to_string();
 
     //cache-aside approach
     if let Ok(mut conn) = state.redis.get().await {

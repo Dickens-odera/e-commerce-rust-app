@@ -2,22 +2,17 @@ use crate::auth::AuthUser;
 use crate::helpers::sync_category_cache;
 use crate::models::{ProductCategory, ProductCategoryRequest};
 use crate::queries::{ALL_PRODUCT_CATEGORIES, NEW_PRODUCT_CATEGORY_QUERY, QUERY_PRODUCT_CATEGORY};
-use crate::response::{ApiResponse, EmptyResponse};
+use crate::response::ApiResponse;
 use crate::state::AppState;
 use crate::{
     constants::CACHE_TTL_SEC,
     error::{
-        AppError, AppResult, ErrorResponse, ForbiddenErrorResponse, InternalErrorResponse,
-        NotFoundErrorResponse, UnauthorizedErrorResponse, ValidatedJson, ValidationErrorResponse,
-        require,
+        AppError, AppResult, ForbiddenErrorResponse, InternalErrorResponse, NotFoundErrorResponse,
+        UnauthorizedErrorResponse, ValidatedJson, ValidationErrorResponse,
     },
 };
-use axum::{
-    Json,
-    extract::{Path, State},
-};
+use axum::extract::{Path, State};
 use deadpool_redis::redis::AsyncCommands;
-use serde_json::error::Category;
 use sqlx::AssertSqlSafe;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
