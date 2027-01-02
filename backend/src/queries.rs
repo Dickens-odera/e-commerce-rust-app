@@ -65,7 +65,7 @@ pub static PRODUCTS_LIST_QUERY: LazyLock<String> = LazyLock::new(|| {
         "SELECT {ITEM_DETAIL_COLUMNS} \
         FROM items i \
         JOIN users u ON i.vendor_id = u.id \
-        JOIN product_categories c ON i.category_id = c.id
+        JOIN product_categories c ON i.category_id = c.id \
         ORDER BY i.created_at DESC"
     )
 });
@@ -76,7 +76,7 @@ pub static PRODUCT_DETAIL_QUERY: LazyLock<String> = LazyLock::new(|| {
         FROM items i \
         JOIN users u ON i.vendor_id = u.id \
         JOIN product_categories c ON i.category_id = c.id \
-        WHERE id = $1"
+        WHERE i.id = $1"
     )
 });
 
