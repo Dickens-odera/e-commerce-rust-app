@@ -184,6 +184,60 @@ pub struct UserSummary {
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct ProductDetail {
+    pub id: i64,
+    pub title: String,
+    pub price: f64,
+    pub description: String,
+    pub availability: String,
+    pub quantity: i64,
+    pub created_at: OffsetDateTime,
+    pub updated_at: Option<OffsetDateTime>,
+    pub category: Option<ProductCategory>,
+    pub vendor: Option<UserSummary>,
+}
+
+impl<'r> FromRow<'r, PgRow> for ProductDetail {
+    fn from_row(row: &'r PgRow) -> Result<Self, sqlx::Error> {
+        let category = match row.try_get::<Option<i64>, _>("category_id")? {
+            Some(id) => Some(ProductCategory {
+                id,
+                title: row.try_get("category_title")?,
+                description: row.try_get("category_description")?,
+                added_by: row.try_get("category_added_by")?,
+                created_at: row.try_get("category_created_at")?,
+                updated_at: row.try_get("category_updated_at")?,
+            }),
+            None => None,
+        };
+
+        let vendor = match row.try_get::<Option<i64>, _>("vendor_id")? {
+            Some(id) => Some(UserSummary {
+                id,
+                name: row.try_get("vendor_name")?,
+                email: row.try_get("vendor_email")?,
+                phone: row.try_get("vendor_phone")?,
+                created_at: row.try_get("vendor_created_at")?,
+                updated_at: row.try_get("vendor_updated_at")?,
+            }),
+            None => None,
+        };
+
+        Ok(Self {
+            id: row.try_get("id")?,
+            title: row.try_get("title")?,
+            description: row.try_get("description")?,
+            availability: row.try_get("availability")?,
+            price: row.try_get("price")?,
+            quantity: row.try_get("quantity")?,
+            created_at: row.try_get("created_at")?,
+            updated_at: row.try_get("updated_at")?,
+            category,
+            vendor,
+        })
+    }
+}
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct ItemSummary {
     pub id: i64,
     pub title: String,

@@ -5,6 +5,26 @@ use crate::constants::{
     USER_COLUMNS,
 };
 
+pub const ITEM_DETAIL_COLUMNS: &str = "
+    i.id, \
+    i.title, \
+    i.description, \
+    i.quantity, \
+    i.availability, \
+    i.price, \
+    i.created_at, \
+    i.updated_at, \
+    u.id AS vendor_id, \
+    u.name as vendor_name, \
+    u.email AS vendor_email, \
+    u.phone AS vendor_phone, \
+    u.created_at AS vendor_created_at, \
+    u.updated_at AS vendor_updated_at, \
+    c.id AS category_id, \
+    c.title AS category_title, \
+    c.description AS category_description, \
+    c.added_by AS category_added_by";
+
 // Reusable column list for joined order queries
 pub const ORDER_DETAILS_COLUMNS: &str = "\
     o.id, \
@@ -37,6 +57,16 @@ pub const ORDER_DETAILS_COLUMNS: &str = "\
     pc.added_by AS category_added_by, \
     pc.created_at AS category_created_at, \
     pc.updated_at AS category_updated_at";
+
+pub static PRODUCTS_LIST_QUERY: LazyLock<String> = LazyLock::new(|| {
+    format!(
+        "SELECT {ITEM_DETAIL_COLUMNS} \
+        FROM items i \
+        JOIN users u ON i.vendor_id = u.id \
+        JOIN product_categories c ON i.category_id = c.id
+        ORDER BY i.created_at DESC"
+    )
+});
 
 // Static query allocated once on first use
 pub static GET_ORDER_BY_ID_QUERY: LazyLock<String> = LazyLock::new(|| {

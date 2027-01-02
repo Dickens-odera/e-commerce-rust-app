@@ -14,12 +14,12 @@ use deadpool_redis::redis::{AsyncCommands, pipe};
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::auth::AuthUser;
-use crate::models::{Item, ItemRequestInput, ItemUpdateRequest};
+use crate::models::{Item, ItemRequestInput, ItemUpdateRequest, ProductDetail};
 use crate::state::AppState;
 
 use crate::constants::{CACHE_TTL_SEC, IN_STOCK, ITEM_COLUMNS};
 
-use crate::queries::{NEW_PRODUCT_QUERY, PRODUCT_UPDATE_QUERY};
+use crate::queries::{NEW_PRODUCT_QUERY, PRODUCT_UPDATE_QUERY, PRODUCTS_LIST_QUERY};
 
 #[utoipa::path(
     post,
@@ -76,7 +76,7 @@ pub async fn create_item(
     tag = "Products",
     security(("bearer_auth" = [])),
     responses(
-        (status = 200, description = "Products list retrieved successfully", body = ApiResponse<Vec<Item>>),
+        (status = 200, description = "Products list retrieved successfully", body = ApiResponse<Vec<ProductDetail>>),
         (status = 401, description = "Unauthorized", body = UnauthorizedErrorResponse),
         (status = 500, description = "Internal server error", body = InternalErrorResponse)
     )
@@ -84,13 +84,13 @@ pub async fn create_item(
 pub async fn list_items(
     State(state): State<AppState>,
     _user: AuthUser,
-) -> AppResult<ApiResponse<Vec<Item>>> {
+) -> AppResult<ApiResponse<Vec<ProductDetail>>> {
     let cache_key: String = "items:all".to_string();
 
     //cache-aside approach
     if let Ok(mut conn) = state.redis.get().await {
         if let Ok(Some(cached_json)) = conn.get::<_, Option<String>>(&cache_key).await {
-            if let Ok(items) = serde_json::from_str::<Vec<Item>>(&cached_json) {
+            if let Ok(items) = serde_json::from_str::<Vec<ProductDetail>>(&cached_json) {
                 return Ok(ApiResponse::ok(
                     "Products list retrieved successfully",
                     items,
@@ -99,12 +99,9 @@ pub async fn list_items(
         }
     }
 
-    let items = sqlx::query_as::<_, Item>(AssertSqlSafe(format!(
-        "SELECT {} FROM items ORDER BY created_at DESC",
-        ITEM_COLUMNS
-    )))
-    .fetch_all(&state.db)
-    .await?;
+    let items = sqlx::query_as::<_, ProductDetail>(AssertSqlSafe(PRODUCTS_LIST_QUERY.as_str()))
+        .fetch_all(&state.db)
+        .await?;
 
     if let Ok(mut conn) = state.redis.get().await {
         if let Ok(json_str) = serde_json::to_string(&items) {
