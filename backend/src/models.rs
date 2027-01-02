@@ -193,14 +193,14 @@ pub struct ProductDetail {
     pub quantity: i64,
     pub created_at: OffsetDateTime,
     pub updated_at: Option<OffsetDateTime>,
-    pub category: Option<ProductCategory>,
+    pub category: Option<CategoryDetail>,
     pub vendor: Option<UserSummary>,
 }
 
 impl<'r> FromRow<'r, PgRow> for ProductDetail {
     fn from_row(row: &'r PgRow) -> Result<Self, sqlx::Error> {
         let category = match row.try_get::<Option<i64>, _>("category_id")? {
-            Some(id) => Some(ProductCategory {
+            Some(id) => Some(CategoryDetail {
                 id,
                 title: row.try_get("category_title")?,
                 description: row.try_get("category_description")?,
@@ -330,6 +330,16 @@ pub struct CustomerWithOrders {
 pub struct ProductCategory {
     pub id: i64,
     pub added_by: i64,
+    pub title: String,
+    pub description: String,
+    pub created_at: OffsetDateTime,
+    pub updated_at: Option<OffsetDateTime>,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct CategoryDetail {
+    pub id: i64,
+    pub added_by: Option<String>,
     pub title: String,
     pub description: String,
     pub created_at: OffsetDateTime,

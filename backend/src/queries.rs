@@ -23,9 +23,9 @@ pub const ITEM_DETAIL_COLUMNS: &str = "
     c.id AS category_id, \
     c.title AS category_title, \
     c.description AS category_description, \
-    c.added_by AS category_added_by, \
     c.created_at AS category_created_at, \
-    c.updated_at AS category_updated_at";
+    c.updated_at AS category_updated_at, \
+    cb.name AS category_added_by";
 
 // Reusable column list for joined order queries
 pub const ORDER_DETAILS_COLUMNS: &str = "\
@@ -66,6 +66,7 @@ pub static PRODUCTS_LIST_QUERY: LazyLock<String> = LazyLock::new(|| {
         FROM items i \
         LEFT JOIN users u ON i.vendor_id = u.id \
         LEFT JOIN product_categories c ON i.category_id = c.id \
+        LEFT JOIN users cb ON c.added_by = cb.id \
         ORDER BY i.created_at DESC"
     )
 });
@@ -76,6 +77,7 @@ pub static PRODUCT_DETAIL_QUERY: LazyLock<String> = LazyLock::new(|| {
         FROM items i \
         LEFT JOIN users u ON i.vendor_id = u.id \
         LEFT JOIN product_categories c ON i.category_id = c.id \
+        LEFT JOIN users cb ON c.added_by = cb.id \
         WHERE i.id = $1"
     )
 });
@@ -153,7 +155,8 @@ pub static NEW_PRODUCT_QUERY: LazyLock<String> = LazyLock::new(|| {
         SELECT {ITEM_DETAIL_COLUMNS} \
         FROM i \
         LEFT JOIN users u ON i.vendor_id = u.id \
-        LEFT JOIN product_categories c ON i.category_id = c.id"
+        LEFT JOIN product_categories c ON i.category_id = c.id
+        LEFT JOIN users cb ON c.added_by = cb.id"
     )
 });
 
