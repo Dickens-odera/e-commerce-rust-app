@@ -30,7 +30,13 @@ pub const ORDER_DETAILS_COLUMNS: &str = "\
     v.email AS vendor_email, \
     v.created_at AS vendor_created_at, \
     v.updated_at AS vendor_updated_at, \
-    v.phone AS vendor_phone";
+    v.phone AS vendor_phone, \
+    pc.id AS category_id, \
+    pc.title AS category_title, \
+    pc.description AS category_description, \
+    pc.added_by AS category_added_by, \
+    pc.created_at AS category_created_at, \
+    pc.updated_at AS category_updated_at";
 
 // Static query allocated once on first use
 pub static GET_ORDER_BY_ID_QUERY: LazyLock<String> = LazyLock::new(|| {
@@ -40,6 +46,7 @@ pub static GET_ORDER_BY_ID_QUERY: LazyLock<String> = LazyLock::new(|| {
          JOIN users u ON o.customer_id = u.id \
          JOIN items i ON o.item_id = i.id \
          LEFT JOIN users v ON i.vendor_id = v.id \
+         LEFT JOIN product_categories pc ON i.category_id = pc.id \
          WHERE o.id = $1"
     )
 });
@@ -51,6 +58,7 @@ pub static LIST_ORDERS_QUERY: LazyLock<String> = LazyLock::new(|| {
          JOIN users u ON o.customer_id = u.id \
          JOIN items i ON o.item_id = i.id \
          LEFT JOIN users v ON i.vendor_id = v.id \
+         LEFT JOIN product_categories pc ON i.category_id = pc.id \
          ORDER BY o.created_at DESC"
     )
 });
@@ -62,6 +70,7 @@ pub static LIST_ALL_ORDERS_QUERY: LazyLock<String> = LazyLock::new(|| {
          JOIN users u ON o.customer_id = u.id \
          JOIN items i ON o.item_id = i.id \
          LEFT JOIN users v ON i.vendor_id = v.id \
+         LEFT JOIN product_categories pc ON i.category_id = pc.id \
          ORDER BY o.created_at DESC"
     )
 });
@@ -73,6 +82,7 @@ pub static LIST_CUSTOMER_ORDERS_QUERY: LazyLock<String> = LazyLock::new(|| {
          JOIN users u ON o.customer_id = u.id \
          JOIN items i ON o.item_id = i.id \
          LEFT JOIN users v ON i.vendor_id = v.id \
+         LEFT JOIN product_categories pc ON i.category_id = pc.id \
          WHERE o.customer_id = $1 \
          ORDER BY o.created_at DESC"
     )
@@ -85,8 +95,17 @@ pub static LIST_VENDOR_ORDERS_QUERY: LazyLock<String> = LazyLock::new(|| {
          JOIN users u ON o.customer_id = u.id \
          JOIN items i ON o.item_id = i.id \
          LEFT JOIN users v ON i.vendor_id = v.id \
+         LEFT JOIN product_categories pc ON i.category_id = pc.id \
          WHERE i.vendor_id = $1 \
          ORDER BY o.created_at DESC"
+    )
+});
+
+pub static NEW_PRODUCT_QUERY: LazyLock<String> = LazyLock::new(|| {
+    format!(
+        "INSERT INTO items(vendor_id, title, description, price, availability, quantity, category_id) \
+            VALUES($1, $2, $3, $4, $5, $6, $7)
+            RETURNING {ITEM_COLUMNS}"
     )
 });
 
@@ -127,7 +146,8 @@ pub static NEW_ORDER_QUERY: LazyLock<String> = LazyLock::new(|| {
         FROM o \
         JOIN users u ON o.customer_id = u.id \
         JOIN items i ON o.item_id = i.id \
-        LEFT JOIN users v ON i.vendor_id = v.id"
+        LEFT JOIN users v ON i.vendor_id = v.id \
+        LEFT JOIN product_categories pc ON i.category_id = pc.id"
     )
 });
 
@@ -161,7 +181,8 @@ pub static CANCEL_ORDER_QUERY: LazyLock<String> = LazyLock::new(|| {
         FROM updated_order o
         JOIN users u ON o.customer_id = u.id
         JOIN restored_item i ON o.item_id = i.id
-        LEFT JOIN users v ON i.vendor_id = v.id"
+        LEFT JOIN users v ON i.vendor_id = v.id
+        LEFT JOIN product_categories pc ON i.category_id = pc.id"
     )
 });
 
@@ -218,6 +239,7 @@ pub static ALL_CUSTOMERS_WITH_ORDERS_QUERY: LazyLock<String> = LazyLock::new(|| 
      LEFT JOIN orders o ON o.customer_id = u.id \
      LEFT JOIN items i ON o.item_id = i.id \
      LEFT JOIN users v ON i.vendor_id = v.id \
+     LEFT JOIN product_categories pc ON i.category_id = pc.id \
      WHERE u.role = 'customer' \
      GROUP BY u.id \
      ORDER BY u.created_at DESC"

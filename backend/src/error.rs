@@ -126,6 +126,7 @@ pub enum AppError {
     NotFound(&'static str),
     Conflict(String),
     Internal(String),
+    ServiceUnavailable(String),
 }
 
 pub type AppResult<T> = Result<T, AppError>;
@@ -228,6 +229,15 @@ impl IntoResponse for AppError {
                     Value::Null,
                 )
             }
+            AppError::ServiceUnavailable(msg) => {
+                tracing::error!("service unavailable: {msg}");
+                (
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "SERVICE_UNAVAILABLE",
+                    "Service temporarily unavailable, please try again".to_string(),
+                    Value::Null,
+                )
+            }
         };
 
         let mut details = json!({ "error_code": error_code });
@@ -252,7 +262,7 @@ impl From<sqlx::Error> for AppError {
             // Row not found
             sqlx::Error::RowNotFound => AppError::NotFound("Record"),
 
-            // Breaking a database unique violation (409)
+            // Breaking a database unique constraints (409)
             sqlx::Error::Database(db) if db.is_unique_violation() => {
                 AppError::Conflict("Record already exists".to_string())
             }
@@ -260,6 +270,11 @@ impl From<sqlx::Error> for AppError {
             // Breaking a database check constraint (400)
             sqlx::Error::Database(db) if db.is_check_violation() => {
                 AppError::BadRequest("Invalid input".to_string())
+            }
+
+            // Breaking a database foreign key constraints
+            sqlx::Error::Database(db) if db.is_foreign_key_violation() => {
+                AppError::BadRequest("Referenced record does not exist".to_string())
             }
 
             // Anything else is an internal server error

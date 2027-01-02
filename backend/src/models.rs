@@ -9,6 +9,7 @@ use validator::{Validate, ValidationError};
 pub struct Item {
     pub id: i64,
     pub vendor_id: Option<i64>,
+    pub category_id: Option<i64>,
     pub title: String,
     pub description: String,
     pub price: f64, //Option<Decimal>,
@@ -18,13 +19,22 @@ pub struct Item {
     pub updated_at: Option<OffsetDateTime>,
 }
 
-#[derive(Debug, Deserialize, ToSchema)]
+#[derive(Debug, Default, Validate, Deserialize, ToSchema)]
+#[serde(default)]
 pub struct ItemRequestInput {
+    #[validate(custom(function = "validate_not_blank", message = "Title is required"))]
     pub title: String,
+    #[validate(custom(
+        function = "validate_not_blank",
+        message = "Item description is required"
+    ))]
     pub description: String,
-    pub price: f64, //make it String and convert later
+    #[validate(range(exclusive_min = 0.0, message = "Price must be greater than 0"))]
+    pub price: f64,
+    #[validate(range(min = 1, message = "Quantity must be at least 1"))]
     pub quantity: i64,
-    //pub qty: u64, //how many are in stock
+    #[validate(range(min = 1, message = "A valid category ID is required"))]
+    pub category_id: i64,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -183,6 +193,7 @@ pub struct ItemSummary {
     pub quantity: i64,
     pub created_at: OffsetDateTime,
     pub updated_at: Option<OffsetDateTime>,
+    pub category: Option<ProductCategory>,
     pub vendor: Option<UserSummary>,
 }
 
@@ -197,6 +208,18 @@ impl<'r> FromRow<'r, PgRow> for OrderDetails {
                 phone: row.try_get("vendor_phone")?,
                 created_at: row.try_get("vendor_created_at")?,
                 updated_at: row.try_get("vendor_updated_at")?,
+            }),
+            None => None,
+        };
+
+        let product_category = match row.try_get::<Option<i64>, _>("category_id")? {
+            Some(id) => Some(ProductCategory {
+                id,
+                added_by: row.try_get("category_added_by")?,
+                title: row.try_get("category_title")?,
+                description: row.try_get("category_description")?,
+                created_at: row.try_get("category_created_at")?,
+                updated_at: row.try_get("category_updated_at")?,
             }),
             None => None,
         };
@@ -223,6 +246,7 @@ impl<'r> FromRow<'r, PgRow> for OrderDetails {
                 quantity: row.try_get("item_quantity")?,
                 created_at: row.try_get("item_created_at")?,
                 updated_at: row.try_get("item_updated_at")?,
+                category: product_category,
                 vendor,
             },
         })

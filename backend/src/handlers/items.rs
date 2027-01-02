@@ -1,6 +1,6 @@
 use crate::error::{
     AppError, AppJson, AppResult, ErrorResponse, ForbiddenErrorResponse, InternalErrorResponse,
-    NotFoundErrorResponse, UnauthorizedErrorResponse, ValidationErrorResponse, require,
+    NotFoundErrorResponse, UnauthorizedErrorResponse, ValidatedJson, ValidationErrorResponse,
 };
 use crate::response::{ApiResponse, EmptyResponse};
 use axum::{
@@ -19,7 +19,7 @@ use crate::state::AppState;
 
 use crate::constants::{CACHE_TTL_SEC, IN_STOCK, ITEM_COLUMNS};
 
-use crate::queries::PRODUCT_UPDATE_QUERY;
+use crate::queries::{NEW_PRODUCT_QUERY, PRODUCT_UPDATE_QUERY};
 
 #[utoipa::path(
     post,
@@ -39,31 +39,20 @@ use crate::queries::PRODUCT_UPDATE_QUERY;
 pub async fn create_item(
     State(state): State<AppState>,
     user: AuthUser,
-    AppJson(payload): AppJson<ItemRequestInput>,
+    ValidatedJson(payload): ValidatedJson<ItemRequestInput>,
 ) -> AppResult<ApiResponse<Item>> {
     user.require_admin_or_vendor()?;
 
-    require(&payload.title, "Title")?;
-    require(&payload.description, "Description")?;
-    require(&payload.price.to_string(), "Price")?;
-
-    //what we are inserting [vendor_id, title, description, price, availability->[In Stock, Out of Stock]]
-    //return a union linking item to vendor or the admin user the item(product) belongs to
-    //create a redis cache for the new item created with TTL
-
-    let item: Item = sqlx::query_as::<_, Item>(AssertSqlSafe(format!(
-        "INSERT INTO items(vendor_id, title, description, price, availability, quantity) \
-            VALUES($1, $2, $3, $4, $5, $6)
-            RETURNING {ITEM_COLUMNS}"
-    )))
-    .bind(user.user_id)
-    .bind(&payload.title)
-    .bind(&payload.description)
-    .bind(payload.price)
-    .bind(IN_STOCK)
-    .bind(payload.quantity)
-    .fetch_one(&state.db)
-    .await?;
+    let item: Item = sqlx::query_as::<_, Item>(AssertSqlSafe(NEW_PRODUCT_QUERY.as_str()))
+        .bind(user.user_id)
+        .bind(&payload.title)
+        .bind(&payload.description)
+        .bind(payload.price)
+        .bind(IN_STOCK)
+        .bind(payload.quantity)
+        .bind(payload.category_id)
+        .fetch_one(&state.db)
+        .await?;
 
     //cache this item to redis for 5 minutes
     let cache_key = format!("item:{}", item.id);
