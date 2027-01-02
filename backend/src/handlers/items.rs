@@ -17,9 +17,11 @@ use crate::auth::AuthUser;
 use crate::models::{Item, ItemRequestInput, ItemUpdateRequest, ProductDetail};
 use crate::state::AppState;
 
-use crate::constants::{CACHE_TTL_SEC, IN_STOCK, ITEM_COLUMNS};
+use crate::constants::{CACHE_TTL_SEC, IN_STOCK};
 
-use crate::queries::{NEW_PRODUCT_QUERY, PRODUCT_UPDATE_QUERY, PRODUCTS_LIST_QUERY};
+use crate::queries::{
+    NEW_PRODUCT_QUERY, PRODUCT_DETAIL_QUERY, PRODUCT_UPDATE_QUERY, PRODUCTS_LIST_QUERY,
+};
 
 #[utoipa::path(
     post,
@@ -124,7 +126,7 @@ pub async fn list_items(
         ("id" = i64, Path, description = "Product ID")
     ),
     responses(
-        (status = 200, description = "Product detail retrieved successfully", body = ApiResponse<Item>),
+        (status = 200, description = "Product detail retrieved successfully", body = ApiResponse<ProductDetail>),
         (status = 401, description = "Unauthorized", body = UnauthorizedErrorResponse),
         (status = 403, description = "Forbidden", body = ForbiddenErrorResponse),
         (status = 404, description = "Item not found", body = NotFoundErrorResponse),
@@ -135,14 +137,14 @@ pub async fn get_item_by_id(
     State(state): State<AppState>,
     user: AuthUser,
     Path(id): Path<i64>,
-) -> AppResult<ApiResponse<Item>> {
+) -> AppResult<ApiResponse<ProductDetail>> {
     user.require_self_or_admin(user.user_id)?;
     let cache_key: String = format!("item:{}", id);
 
     //cache-aside approach, get the redis cache first if miss, get from postgres db
     if let Ok(mut conn) = state.redis.get().await {
         if let Ok(Some(cached_json)) = conn.get::<_, Option<String>>(&cache_key).await {
-            if let Ok(item) = serde_json::from_str::<Item>(&cached_json) {
+            if let Ok(item) = serde_json::from_str::<ProductDetail>(&cached_json) {
                 return Ok(ApiResponse::ok(
                     "Product detail retrieved successfully",
                     item,
@@ -151,13 +153,11 @@ pub async fn get_item_by_id(
         }
     }
 
-    let item = sqlx::query_as::<_, Item>(AssertSqlSafe(format!(
-        "SELECT {ITEM_COLUMNS} FROM items WHERE id = $1"
-    )))
-    .bind(id)
-    .fetch_optional(&state.db)
-    .await?
-    .ok_or_else(|| AppError::NotFound("Item".into()))?;
+    let item = sqlx::query_as::<_, ProductDetail>(AssertSqlSafe(PRODUCT_DETAIL_QUERY.as_str()))
+        .bind(id)
+        .fetch_optional(&state.db)
+        .await?
+        .ok_or_else(|| AppError::NotFound("Product".into()))?;
 
     //cache for future requests
     if let Ok(mut conn) = state.redis.get().await {

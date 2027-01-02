@@ -23,7 +23,9 @@ pub const ITEM_DETAIL_COLUMNS: &str = "
     c.id AS category_id, \
     c.title AS category_title, \
     c.description AS category_description, \
-    c.added_by AS category_added_by";
+    c.added_by AS category_added_by, \
+    c.created_at AS category_created_at, \
+    c.updated_at AS category_updated_at";
 
 // Reusable column list for joined order queries
 pub const ORDER_DETAILS_COLUMNS: &str = "\
@@ -65,6 +67,16 @@ pub static PRODUCTS_LIST_QUERY: LazyLock<String> = LazyLock::new(|| {
         JOIN users u ON i.vendor_id = u.id \
         JOIN product_categories c ON i.category_id = c.id
         ORDER BY i.created_at DESC"
+    )
+});
+
+pub static PRODUCT_DETAIL_QUERY: LazyLock<String> = LazyLock::new(|| {
+    format!(
+        "SELECT {ITEM_DETAIL_COLUMNS} \
+        FROM items i \
+        JOIN users u ON i.vendor_id = u.id \
+        JOIN product_categories c ON i.category_id = c.id \
+        WHERE id = $1"
     )
 });
 
@@ -187,9 +199,6 @@ pub static ORDER_STATUS_UPDATE_QUERY: LazyLock<String> = LazyLock::new(|| {
 
 pub static PRODUCT_DETAIL_BY_OWNER_QUERY: LazyLock<String> =
     LazyLock::new(|| format!("SELECT {ITEM_COLUMNS} FROM items WHERE id = $1 AND vendor_id = $2"));
-
-pub static PRODUCT_DETAIL_QUERY: LazyLock<String> =
-    LazyLock::new(|| format!("SELECT {ITEM_COLUMNS} FROM items WHERE id = $1"));
 
 pub static CANCEL_ORDER_QUERY: LazyLock<String> = LazyLock::new(|| {
     format!(
