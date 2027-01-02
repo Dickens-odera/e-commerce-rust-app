@@ -30,7 +30,7 @@ use crate::queries::{
     security(("bearer_auth" = [])),
     request_body = ItemRequestInput,
     responses(
-        (status = 201, description = "Product created successfully", body = ApiResponse<Item>),
+        (status = 201, description = "Product created successfully", body = ApiResponse<ProductDetail>),
         (status = 400, description = "Malformed JSON payload", body = ErrorResponse),
         (status = 401, description = "Unauthorized", body = UnauthorizedErrorResponse),
         (status = 403, description = "Admin or vendor role required", body = ForbiddenErrorResponse),
@@ -42,10 +42,10 @@ pub async fn create_item(
     State(state): State<AppState>,
     user: AuthUser,
     ValidatedJson(payload): ValidatedJson<ItemRequestInput>,
-) -> AppResult<ApiResponse<Item>> {
+) -> AppResult<ApiResponse<ProductDetail>> {
     user.require_admin_or_vendor()?;
 
-    let item: Item = sqlx::query_as::<_, Item>(AssertSqlSafe(NEW_PRODUCT_QUERY.as_str()))
+    let item: ProductDetail = sqlx::query_as::<_, ProductDetail>(AssertSqlSafe(NEW_PRODUCT_QUERY.as_str()))
         .bind(user.user_id)
         .bind(&payload.title)
         .bind(&payload.description)
