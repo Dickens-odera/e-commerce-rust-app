@@ -145,9 +145,15 @@ pub static LIST_VENDOR_ORDERS_QUERY: LazyLock<String> = LazyLock::new(|| {
 
 pub static NEW_PRODUCT_QUERY: LazyLock<String> = LazyLock::new(|| {
     format!(
-        "INSERT INTO items(vendor_id, title, description, price, availability, quantity, category_id) \
-            VALUES($1, $2, $3, $4, $5, $6, $7)
-            RETURNING {ITEM_COLUMNS}"
+        "WITH i AS ( \
+            INSERT INTO items(vendor_id, title, description, price, availability, quantity, category_id) \
+            VALUES($1, $2, $3, $4, $5, $6, $7) \
+            RETURNING * \
+        ) \
+        SELECT {ITEM_DETAIL_COLUMNS} \
+        FROM i \
+        LEFT JOIN users u ON i.vendor_id = u.id \
+        LEFT JOIN product_categories c ON i.category_id = c.id"
     )
 });
 

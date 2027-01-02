@@ -45,16 +45,17 @@ pub async fn create_item(
 ) -> AppResult<ApiResponse<ProductDetail>> {
     user.require_admin_or_vendor()?;
 
-    let item: ProductDetail = sqlx::query_as::<_, ProductDetail>(AssertSqlSafe(NEW_PRODUCT_QUERY.as_str()))
-        .bind(user.user_id)
-        .bind(&payload.title)
-        .bind(&payload.description)
-        .bind(payload.price)
-        .bind(IN_STOCK)
-        .bind(payload.quantity)
-        .bind(payload.category_id)
-        .fetch_one(&state.db)
-        .await?;
+    let item: ProductDetail =
+        sqlx::query_as::<_, ProductDetail>(AssertSqlSafe(NEW_PRODUCT_QUERY.as_str()))
+            .bind(user.user_id)
+            .bind(&payload.title)
+            .bind(&payload.description)
+            .bind(payload.price)
+            .bind(IN_STOCK)
+            .bind(payload.quantity)
+            .bind(payload.category_id)
+            .fetch_one(&state.db)
+            .await?;
 
     //cache this item to redis for 5 minutes
     let cache_key = format!("item:{}", item.id);
